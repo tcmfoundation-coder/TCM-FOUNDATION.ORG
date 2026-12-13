@@ -130,6 +130,14 @@ drawer state, sidebar collapse). Two invariants hold because of it:
   present *and* alone on a sign-in session. It therefore keeps its own `<h1>` — an error
   state whose only heading is an `<h2>` under a section title named "Bogus" would be worse
   than the duplicate. Nothing else under `/admin` may add an `<h1>`.
+- The trail above that `<h1>` is passed `singleLine`. The bar is a fixed `h-16 shrink-0`
+  row, and at 390px a two-segment trail wrapped inside it: the crumb sat at `top=-6`
+  against a header box of `0..64`, so the first segment was cut off by its own bar.
+  Below `sm` only the root and the current page survive and the current one truncates —
+  the section name is repeated by the `<h1>`, so nothing is lost. `Breadcrumbs` still
+  wraps by default: public detail pages trail an arbitrary title ("Downloadable
+  Materials › <a 90-character heading>"), and ellipsising *that* would hide what the
+  visitor is reading.
 - The content region scrolls without a visible bar (`[scrollbar-width:none]` plus
   the WebKit rule). Because the layout is `h-screen overflow-hidden`, this region is
   the *only* scroller in the workspace, so its native bar sat at the right edge
