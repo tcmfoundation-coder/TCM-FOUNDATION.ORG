@@ -1,0 +1,159 @@
+# Render blueprint — client preview deployment.
+#
+# Two services: the Next.js site (public) and the NestJS API behind it. The site
+# reaches the API through next.config.ts's /api-proxy rewrite, so the browser only
+# ever talks to one origin and the SameSite=Lax session cookies stay first-party.
+#
+# This is scoped for showing the app to the client, not for real traffic:
+# both services are on Render's free tier, which sleeps after inactivity and adds
+# roughly a minute to the first request. Change `plan` to `starter` on both
+# services if that delay is unacceptable for the demo.
+#
+# Nothing secret lives in this file. `sync: false` means Render asks you for the
+# value in the dashboard and never reads it from the repository.
+
+services:
+  - type: web
+    name: tcm-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: .
+    healthCheckPath: /
+    autoDeploy: true
+
+    # apps/api/postinstall already runs `prisma generate` and the root
+    # postinstall builds packages/shared, so npm ci covers both.
+    buildCommand: >-
+      npm ci
+      && npm run build --workspace=packages/shared
+      && npm run build --workspace=apps/api
+
+    # NOT `npm run start:prod --workspace=apps/api`: that script runs
+    # `node dist/main`, but `nest build` in this monorepo emits
+    # apps/api/dist/src/main.js.
+    startCommand: node apps/api/dist/src/main.js
+
+    # Migrations run before the new version starts, so the API never boots against
+    # a schema it is ahead of. The 11 committed migrations are idempotent, so this
+    # is safe to leave on for every deploy.
+    preDeployCommand: npx prisma migrate deploy --schema=apps/api/prisma/schema.prisma
+
+    envVars:
+      - key: NODE_ENV
+        value: production
+
+      # Render sits behind its own proxy, and TRUST_PROXY_HOPS is what lets the
+      # API see the real client IP for the auth throttle and the audit log.
+      # Without it every attempt is logged as the proxy's address.
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+
+      # Point this at the existing hosted PostgreSQL instance so the client
+      # previews the real content. A fresh Render database would boot empty
+      # unless you also run the seed.
+      - key: DATABASE_URL
+        sync: false
+
+      # Must be the SAME value as the local apps/api/.env. Administrator TOTP
+      # secrets are stored AES-256-GCM encrypted with this key, so a new one
+      # does not merely disable MFA — it makes every already-enrolled secret
+      # undecryptable. Generate a fresh key only for a database you intend to
+      # seed from scratch.
+      - key: MFA_ENCRYPTION_KEY
+        sync: false
+
+      # Render generates these once, at service creation, and keeps them across
+      # redeploys. Safe to leave automatic for a preview.
+      - key: JWT_ACCESS_SECRET
+        generateValue: secret
+      - key: JWT_REFRESH_SECRET
+        generateValue: secret
+      - key: SESSION_COOKIE_SECRET
+        generateValue: secret
+
+      # The site's own URL: CORS origin, plus the base of every password-reset
+      # and email-verification link the API generates. Fill in with the
+      # https://… URL Render gives tcm-web after its first build.
+      - key: APP_BASE_URL
+        sync: false
+
+      # Left unset on purpose. `console` logs transactional email instead of
+      # sending it, which is the right call for a preview — the client should not
+      # receive real mail from a demo environment. Set EMAIL_PROVIDER=resend and
+      # supply RESEND_API_KEY + EMAIL_FROM when you want delivery.
+      - key: EMAIL_PROVIDER
+        value: console
+
+      # Optional integrations. Unset, the site runs without them: Google sign-in
+      # is not offered, media must come from Cloudinary only if configured, and
+      # the contact form skips bot protection.
+      - key: GOOGLE_OAUTH_CLIENT_ID
+        sync: false
+      - key: GOOGLE_OAUTH_CLIENT_SECRET
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+
+  - type: web
+    name: tcm-web
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: .
+    healthCheckPath: /
+    autoDeploy: true
+
+    # next.config.ts sets output: "standalone", which produces a self-contained
+    # server but does NOT copy the two directories it serves from. Without these
+    # copies the site boots and renders HTML with no CSS, no client JS and no
+    # images.
+    buildCommand: >-
+      npm ci
+      && npm run build --workspace=packages/shared
+      && npm run build --workspace=apps/web
+      && cp -r apps/web/public apps/web/.next/standalone/apps/web/public
+      && mkdir -p apps/web/.next/standalone/apps/web/.next
+      && cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
+
+    # Monorepo nesting: the standalone entry lands under apps/web inside the
+    # standalone directory, and must be started from the repository root so it
+    # resolves the hoisted node_modules next to it.
+    startCommand: node apps/web/.next/standalone/apps/web/server.js
+
+    envVars:
+      - key: NODE_ENV
+        value: production
+
+      # The standalone server binds process.env.HOSTNAME. Render's container
+      # hostname is not routable from outside, so without this the health check
+      # fails and the service never goes live.
+      - key: HOSTNAME
+        value: 0.0.0.0
+
+      # Both NEXT_PUBLIC_* values are inlined into the bundle at build time, so
+      # changing them in the dashboard alone does nothing until the next build.
+      # SITE_URL feeds canonical tags, Open Graph URLs, sitemap.xml and
+      # robots.txt — wrong or unset means the preview advertises localhost.
+      - key: NEXT_PUBLIC_SITE_URL
+        sync: false
+      - key: NEXT_PUBLIC_API_BASE_URL
+        fromService:
+          type: web
+          name: tcm-api
+          property: url
+
+      # Optional: leave unset to keep analytics and the Turnstile widget off in
+      # the preview.
+      - key: NEXT_PUBLIC_GA_MEASUREMENT_ID
+        sync: false
+      - key: NEXT_PUBLIC_TURNSTILE_SITE_KEY
+        sync: false
