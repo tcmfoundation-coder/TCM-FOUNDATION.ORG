@@ -43,7 +43,7 @@ interface ProgramFormProps {
   submitLabel?: string;
 }
 
-export function ProgramForm({ program, onSubmit, onCancel, submitLabel = "Create Program" }: ProgramFormProps) {
+export function ProgramForm({ program, onSubmit, onCancel, submitLabel = "Add Program" }: ProgramFormProps) {
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [heroImage, setHeroImage] = useState<MediaRef | null>(program?.heroImage ?? null);
@@ -108,7 +108,7 @@ export function ProgramForm({ program, onSubmit, onCancel, submitLabel = "Create
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
+    <form noValidate onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       <MediaPicker label="Hero Image" value={heroImage} onChange={setHeroImage} hint="Shown at the top of the program page" />

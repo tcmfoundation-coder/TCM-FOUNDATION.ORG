@@ -56,29 +56,16 @@ export function SupportServicesList() {
     setEditingService(service);
   }
 
-  function handleView() {
-    // No standalone public detail page for a service — booking happens
-    // directly on /support-lab, so "view" has nothing separate to open.
-  }
-
-  async function handlePublish() {
-    // Services use isActive (toggled from the edit form), not a
-    // publish/unpublish action — matches Partners' pattern for content
-    // types without a publish workflow.
-  }
-
   return (
     <ContentList
       title="Support Services"
-      description="Manage the services visitors can book through TCM Support Lab"
+      description="The services visitors can choose from when they submit a Support Lab request."
       items={services}
       loading={loading}
       error={error}
       onLoad={loadServices}
       onEdit={handleEdit}
-      onView={handleView}
       onDelete={handleDelete}
-      onPublish={handlePublish}
       createForm={(close) => (
         <SupportServiceForm
           onSubmit={async (data) => {
@@ -94,13 +81,12 @@ export function SupportServicesList() {
             service={editingService}
             onSubmit={handleUpdate}
             onCancel={() => setEditingService(null)}
-            submitLabel="Update Service"
+            submitLabel="Save changes"
           />
         ) : null
       }
-      emptyTitle="No support services found"
-      emptyDescription="Add your first support service to get started."
-      showPublishToggle={false}
+      emptyTitle="No services yet"
+      emptyDescription="The Support Lab form lists these, so an empty list leaves visitors with nothing to request."
       columns={[
         {
           key: "name",

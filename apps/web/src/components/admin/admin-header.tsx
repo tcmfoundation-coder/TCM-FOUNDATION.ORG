@@ -1,32 +1,49 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { type RefObject } from "react";
 import { usePathname } from "next/navigation";
-import { ChevronDown, LogOut, ShieldCheck, ShieldAlert, User, UserCircle } from "lucide-react";
-import { LogoutButton } from "./logout-button";
+import {
+  ChevronDown,
+  LogOut,
+  Menu as MenuIcon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ShieldCheck,
+  ShieldAlert,
+  UserCircle,
+} from "lucide-react";
+import { signOut } from "./logout-button";
+import { AdminQuickSearch } from "./admin-quick-search";
+import { Button } from "../ui/button";
 import { Breadcrumbs } from "../ui/breadcrumbs";
+import { HeaderBar } from "../ui/header-bar";
+import { Menu, MenuItem } from "../ui/menu";
 import { findNavItemForPath } from "@/lib/admin-nav";
+import { roleLabel, statusLabel } from "./status";
 import type { MyRoles } from "@/lib/api/roles";
 
-const ROLE_LABELS: Record<string, string> = {
-  CONTENT_EDITOR: "Content Editor",
-  ADMINISTRATOR: "Administrator",
-  SUPER_ADMINISTRATOR: "Super Administrator",
-};
-
-export function AdminHeader({ user }: { user: MyRoles }) {
+export function AdminHeader({
+  user,
+  collapsed,
+  navOpen,
+  scroller,
+  onOpenNav,
+  onToggleCollapsed,
+}: {
+  user: MyRoles;
+  collapsed: boolean;
+  navOpen: boolean;
+  /** The workspace content region — see the note on `.tcm-workspace-header`. */
+  scroller?: RefObject<HTMLElement | null>;
+  onOpenNav: () => void;
+  onToggleCollapsed: () => void;
+}) {
   const pathname = usePathname();
-  const [profileOpen, setProfileOpen] = useState(false);
-
-  const activeRoles = user.roles.filter((r) => r.status === "ACTIVE");
-  const primaryRoleLabel =
-    activeRoles.length > 0 ? ROLE_LABELS[activeRoles[0].role] ?? activeRoles[0].role : "No active role";
 
   const navItem = findNavItemForPath(pathname);
-  const pageTitle = navItem?.label ?? "Dashboard";
-  // Only "Admin" links anywhere — the intermediate group label ("Content",
-  // "Operations"...) has no hub page of its own, so it renders as plain text.
+  // Falling back to "Dashboard" for an unknown path tells you you're somewhere
+  // you aren't. Last segment, prettified, is at least derived from the truth.
+  const pageTitle = navItem?.label ?? humanizeSegment(pathname);
   const breadcrumbItems = navItem
     ? [
         { label: "Admin", href: "/admin/dashboard" },
@@ -34,88 +51,126 @@ export function AdminHeader({ user }: { user: MyRoles }) {
       ]
     : [{ label: "Admin" }];
 
+  const initials = initialsFrom(user.email);
+
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between border-b border-stone-200 bg-white px-6">
-      <div className="flex min-w-0 flex-col justify-center gap-0.5">
-        <Breadcrumbs items={breadcrumbItems} />
-        <h1 className="truncate font-display text-lg font-medium text-stone-900">{pageTitle}</h1>
+    <HeaderBar
+      as="header"
+      source={scroller}
+      threshold={4}
+      className="tcm-workspace-header flex h-16 shrink-0 items-center justify-between gap-3 border-b border-stone-200 bg-white px-4 sm:gap-4 sm:px-6"
+    >
+      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onOpenNav}
+          aria-label="Open navigation"
+          title="Open navigation"
+          aria-expanded={navOpen}
+          aria-controls="admin-nav"
+          className="shrink-0 lg:hidden"
+        >
+          <MenuIcon aria-hidden="true" className="size-5" />
+        </Button>
+        {/* Desktop-only: the drawer has its own trigger, and collapsing a rail
+            that isn't on screen would be a control with no effect. */}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onToggleCollapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-pressed={collapsed}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="max-lg:hidden shrink-0 lg:inline-flex"
+        >
+          {collapsed ? (
+            <PanelLeftOpen aria-hidden="true" className="size-5" />
+          ) : (
+            <PanelLeftClose aria-hidden="true" className="size-5" />
+          )}
+        </Button>
+        <div className="flex min-w-0 flex-col justify-center gap-0.5">
+          <Breadcrumbs items={breadcrumbItems} singleLine />
+          <h1 className="truncate font-display text-lg font-medium text-stone-900">{pageTitle}</h1>
+        </div>
       </div>
 
-      <div className="relative shrink-0">
-        <button
-          type="button"
-          onClick={() => setProfileOpen((open) => !open)}
-          className="flex items-center gap-3 rounded-sm px-2.5 py-2 text-sm hover:bg-stone-50"
-          aria-expanded={profileOpen}
-          aria-haspopup="true"
-        >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
-            <User className="size-4" aria-hidden="true" />
-          </span>
-          <span className="hidden text-left sm:block">
-            <span className="block font-medium text-stone-900">{user.email}</span>
-            <span className="block text-xs text-stone-500">{primaryRoleLabel}</span>
-          </span>
-          <ChevronDown className="size-4 text-stone-400" aria-hidden="true" />
-        </button>
-
-        {profileOpen && (
-          <>
-            <div
-              className="fixed inset-0 z-10"
-              onClick={() => setProfileOpen(false)}
-              aria-hidden="true"
-            />
-            <div className="absolute right-0 z-20 mt-2 w-64 rounded-md border border-stone-200 bg-white py-2 shadow-lg">
-              <div className="border-b border-stone-100 px-4 py-3">
-                <p className="truncate text-sm font-medium text-stone-900">{user.email}</p>
-                <div className="mt-2 flex flex-col gap-1.5">
-                  {user.roles.length === 0 && <p className="text-xs text-stone-500">No active role</p>}
-                  {user.roles.map((role) => (
-                    <span key={role.role} className="text-xs text-stone-600">
-                      {ROLE_LABELS[role.role] ?? role.role}
-                      <span className="text-stone-400"> · {role.status.replace("_", " ")}</span>
-                    </span>
-                  ))}
-                </div>
-                <div className="mt-2 flex items-center gap-1.5 text-xs text-stone-500">
-                  {user.mfaEnabled ? (
-                    <>
-                      <ShieldCheck className="size-3.5 text-success" aria-hidden="true" />
-                      Two-factor authentication on
-                    </>
-                  ) : (
-                    <>
-                      <ShieldAlert className="size-3.5 text-warning" aria-hidden="true" />
-                      Two-factor authentication not set up
-                    </>
-                  )}
-                </div>
+      <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
+        <AdminQuickSearch roles={user.roles} />
+        <Menu
+          label={`Account menu for ${user.email}`}
+          widthClass="w-72"
+          triggerClassName="flex size-11 items-center justify-center gap-1.5 rounded-sm px-2 transition-colors duration-(--motion-fast) hover:bg-stone-100 active:bg-stone-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 max-md:min-h-11"
+          trigger={
+            <>
+              {/* Accounts have no photo field, so the circle carries initials taken
+                  from the address that identifies them. A stock person icon reads
+                  as "no account", which this one isn't. */}
+              <span
+                aria-hidden="true"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold uppercase text-brand-700"
+              >
+                {initials}
+              </span>
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-stone-400" />
+            </>
+          }
+          header={
+            <div className="border-b border-stone-100 px-4 pb-3">
+              <p className="truncate text-sm font-medium text-stone-900">{user.email}</p>
+              <div className="mt-2 flex flex-col gap-1.5">
+                {user.roles.length === 0 && <p className="text-xs text-stone-500">No role assigned</p>}
+                {user.roles.map((role) => (
+                  <span key={role.role} className="text-xs text-stone-600">
+                    {roleLabel(role.role)}
+                    <span className="text-stone-400"> · {statusLabel(role.status)}</span>
+                  </span>
+                ))}
               </div>
-              <div className="flex flex-col gap-0.5 px-2 pt-1.5">
-                <Link
-                  href="/admin/profile"
-                  onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 rounded-sm px-2 py-2 text-sm text-stone-700 hover:bg-stone-50"
-                >
-                  <UserCircle className="size-4" aria-hidden="true" />
-                  My Profile
-                </Link>
-                <LogoutMenuAction />
+              <div className="mt-2 flex items-center gap-1.5 text-xs text-stone-500">
+                {user.mfaEnabled ? (
+                  <>
+                    <ShieldCheck className="size-3.5 shrink-0 text-success" aria-hidden="true" />
+                    Two-factor authentication on
+                  </>
+                ) : (
+                  <>
+                    <ShieldAlert className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
+                    Two-factor authentication not set up
+                  </>
+                )}
               </div>
             </div>
-          </>
-        )}
+          }
+        >
+          <MenuItem href="/admin/profile" icon={UserCircle}>
+            My profile
+          </MenuItem>
+          <MenuItem icon={LogOut} tone="danger" onClick={() => void signOut()}>
+            Log out
+          </MenuItem>
+        </Menu>
       </div>
-    </header>
+    </HeaderBar>
   );
 }
 
-function LogoutMenuAction() {
-  return (
-    <div className="flex items-center gap-2 px-2 text-stone-700">
-      <LogOut className="size-4" aria-hidden="true" />
-      <LogoutButton />
-    </div>
-  );
+// Accounts are identified by email alone here, so the avatar's letters come from
+// the local part rather than an invented display name.
+function initialsFrom(email: string): string {
+  const local = email.split("@")[0] ?? email;
+  const letters = local.replace(/[^a-zA-Z0-9]+/g, " ").trim().split(" ");
+  if (letters.length >= 2) return `${letters[0]?.[0] ?? ""}${letters[1]?.[0] ?? ""}`;
+  return local.slice(0, 2);
+}
+
+function humanizeSegment(pathname: string): string {
+  const segment = pathname.split("/").filter(Boolean).pop() ?? "Admin";
+  return segment
+    .replace(/[-_]/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .slice(0, 40);
 }

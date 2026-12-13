@@ -31,7 +31,7 @@ interface DownloadFormProps {
   submitLabel?: string;
 }
 
-export function DownloadForm({ download, onSubmit, onCancel, submitLabel = "Create Resource" }: DownloadFormProps) {
+export function DownloadForm({ download, onSubmit, onCancel, submitLabel = "Add Download" }: DownloadFormProps) {
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [file, setFile] = useState<MediaRef | null>(download?.file ?? null);
@@ -86,7 +86,7 @@ export function DownloadForm({ download, onSubmit, onCancel, submitLabel = "Crea
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
+    <form noValidate onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       <Input label="Title" error={errors.title?.message} {...register("title")} />

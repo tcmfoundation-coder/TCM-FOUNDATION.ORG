@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { trackEvent } from "@/lib/analytics";
 import { buttonStyles, type ButtonVariant } from "../ui/button";
+import { Magnetic } from "../ui/magnetic";
 
 export function HeroCtaLink({
   href,
@@ -15,7 +16,7 @@ export function HeroCtaLink({
   variant: "A" | "B";
   buttonVariant?: ButtonVariant;
 }) {
-  return (
+  const link = (
     <Link
       href={href}
       className={buttonStyles({ variant: buttonVariant })}
@@ -24,4 +25,8 @@ export function HeroCtaLink({
       {label}
     </Link>
   );
+
+  // Only the primary ask is magnetised. Two adjacent magnetic buttons in one row
+  // compete for the cursor, and the outline variant is a way-out, not a way-in.
+  return buttonVariant === "primary" ? <Magnetic>{link}</Magnetic> : link;
 }

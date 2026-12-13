@@ -56,26 +56,16 @@ export function TestimonialsList() {
     setEditingTestimonial(testimonial);
   }
 
-  function handleView(testimonial: TestimonialAdmin) {
-    // Testimonials don't have public pages yet
-  }
-
-  async function handlePublish(testimonial: TestimonialAdmin, publish: boolean) {
-    // Testimonials don't have publish state
-  }
-
   return (
     <ContentList
       title="Testimonials"
-      description="Manage testimonials"
+      description="Testimonials are stored here, but no page on the public site displays them yet."
       items={testimonials}
       loading={loading}
       error={error}
       onLoad={loadTestimonials}
       onEdit={handleEdit}
-      onView={handleView}
       onDelete={handleDelete}
-      onPublish={handlePublish}
       createForm={(close) => (
         <TestimonialForm
           onSubmit={async (data) => {
@@ -91,13 +81,12 @@ export function TestimonialsList() {
             testimonial={editingTestimonial}
             onSubmit={handleUpdate}
             onCancel={() => setEditingTestimonial(null)}
-            submitLabel="Update Testimonial"
+            submitLabel="Save changes"
           />
         ) : null
       }
-      emptyTitle="No testimonials found"
-      emptyDescription="Add your first testimonial to get started."
-      showPublishToggle={false}
+      emptyTitle="No testimonials yet"
+      emptyDescription="Nothing you add here is visible to visitors until a section is built to show it."
       columns={[
         {
           key: "authorName",

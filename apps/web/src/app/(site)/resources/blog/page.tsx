@@ -29,6 +29,7 @@ export default async function BlogIndexPage() {
         <div className="grid gap-6 md:grid-cols-3">
           {posts.map((post) => (
             <ResourceCard
+              headingLevel={2}
               key={post.id}
               href={`/resources/blog/${post.slug}`}
               title={post.title}

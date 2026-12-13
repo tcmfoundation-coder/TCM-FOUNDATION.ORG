@@ -58,17 +58,31 @@ export function MediaEditForm({ media, onSubmit, onCancel }: MediaEditFormProps)
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
+    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5" noValidate>
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       {media.type === "IMAGE" && (
-        <div>
-          <label className="mb-2 block text-sm font-medium text-stone-700">Preview</label>
-          <img src={media.secureUrl} alt={media.altText} className="h-32 w-32 rounded object-cover" />
+        <div className="flex flex-col gap-2">
+          {/* Not a <label>: nothing here is a control to name. */}
+          <p className="text-sm font-medium text-stone-800">Preview</p>
+          {/* A Cloudinary URL is known only at runtime, and a 128px preview
+              gains nothing from next/image's raster pipeline. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={media.secureUrl}
+            alt={`Current preview: ${media.altText}`}
+            className="size-32 rounded-sm border border-stone-200 object-cover"
+          />
         </div>
       )}
 
-      <Input label="Alt Text" error={errors.altText?.message} {...register("altText")} hint="Required for accessibility" />
+      <Input
+        label="Alt text"
+        required
+        error={errors.altText?.message}
+        {...register("altText")}
+        hint="Describe the image for someone who cannot see it — screen readers read this aloud."
+      />
 
       <div className="flex justify-end gap-3 pt-4">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={status === "loading"}>
@@ -76,7 +90,7 @@ export function MediaEditForm({ media, onSubmit, onCancel }: MediaEditFormProps)
         </Button>
         <Button type="submit" disabled={status === "loading"} className="justify-center">
           {status === "loading" && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
-          Update
+          Save changes
         </Button>
       </div>
     </form>

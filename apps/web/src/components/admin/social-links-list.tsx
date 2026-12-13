@@ -68,18 +68,13 @@ export function SocialLinksList() {
   }
 
   function handleView(link: SocialLinkAdmin) {
-    window.open(link.url, "_blank");
-  }
-
-  async function handlePublish() {
-    // Social links use isActive (toggled from the edit form), not a
-    // publish/unpublish action — matches Partners' pattern.
+    window.open(link.url, "_blank", "noopener,noreferrer");
   }
 
   return (
     <ContentList
       title="Social Links"
-      description="Manage the official TCM Foundation social media links shown in the site footer"
+      description="The profile links shown in the site footer."
       items={links}
       loading={loading}
       error={error}
@@ -87,7 +82,6 @@ export function SocialLinksList() {
       onEdit={handleEdit}
       onView={handleView}
       onDelete={handleDelete}
-      onPublish={handlePublish}
       createForm={(close) => (
         <SocialLinkForm
           onSubmit={async (data) => {
@@ -103,13 +97,12 @@ export function SocialLinksList() {
             link={editingLink}
             onSubmit={handleUpdate}
             onCancel={() => setEditingLink(null)}
-            submitLabel="Update Social Link"
+            submitLabel="Save changes"
           />
         ) : null
       }
-      emptyTitle="No social links found"
-      emptyDescription="Add your first official social link to get started."
-      showPublishToggle={false}
+      emptyTitle="No social links yet"
+      emptyDescription="The footer stays empty until you add at least one profile link."
       columns={[
         {
           key: "platform",

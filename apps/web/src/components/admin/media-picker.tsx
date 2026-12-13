@@ -224,7 +224,7 @@ export function MediaPicker({ label, value, onChange, hint, error, mode = "image
               {mode === "file" ? (
                 <div className="flex h-24 w-24 flex-col items-center justify-center gap-1 rounded-sm bg-stone-100 px-1 text-center">
                   <FileText className="size-8 text-stone-400" aria-hidden="true" />
-                  <span className="w-full truncate text-[10px] text-stone-500">{pending.file.name}</span>
+                  <span className="w-full truncate text-xs text-stone-500">{pending.file.name}</span>
                 </div>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element -- local blob preview of a not-yet-uploaded file
@@ -276,7 +276,10 @@ export function MediaPicker({ label, value, onChange, hint, error, mode = "image
         </div>
       )}
 
-      <input ref={inputRef} type="file" accept={acceptAttr} onChange={handleInputChange} className="hidden" />
+      {/* Never reachable by keyboard (`hidden`), but it is the element that owns
+          the chosen file, so it carries the field's own name for any AT that
+          enumerates form controls. */}
+      <input ref={inputRef} type="file" accept={acceptAttr} onChange={handleInputChange} aria-label={label} className="hidden" />
 
       {hint && !error && <p className="text-xs text-stone-500">{hint}</p>}
       {error && <p className="text-xs text-error">{error}</p>}

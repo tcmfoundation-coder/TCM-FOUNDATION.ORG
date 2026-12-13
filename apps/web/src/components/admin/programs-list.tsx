@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Edit, Eye, Trash2, Power, PowerOff } from "lucide-react";
 import { Button } from "../ui/button";
@@ -11,6 +11,10 @@ import { SearchFilterBar } from "./search-filter-bar";
 import { ConfirmDialog } from "./confirm-dialog";
 import { ProgramForm } from "./program-form";
 import { ErrorState } from "../ui/error-state";
+import { ListHeader } from "./list-header";
+import { RowAction } from "./row-action";
+import { ClientPagination } from "./client-pagination";
+import { showToast } from "../ui/toast";
 import {
   listProgramsAdmin,
   deleteProgram,
@@ -21,6 +25,9 @@ import {
   type ProgramWriteInput,
 } from "@/lib/api/programs";
 import { ApiError } from "@/lib/api-client";
+import { sortRows } from "@/lib/table-sort";
+
+const PAGE_SIZE = 20;
 
 export function ProgramsList() {
   const router = useRouter();
@@ -29,6 +36,9 @@ export function ProgramsList() {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+  const [sortKey, setSortKey] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [page, setPage] = useState(1);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; program: ProgramAdmin | null }>({
     open: false,
     program: null,
@@ -44,6 +54,8 @@ export function ProgramsList() {
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
+    // Runs once: search, status and sorting are all applied client-side below,
+    // so refetching when they change would only re-download the same rows.
     loadPrograms();
   }, []);
 
@@ -61,32 +73,59 @@ export function ProgramsList() {
     }
   }
 
-  const filteredPrograms = programs.filter((program) => {
-    const matchesSearch =
-      program.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      program.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus =
-      filterStatus === "" ||
-      (filterStatus === "published" && program.isPublished) ||
-      (filterStatus === "draft" && !program.isPublished);
-    return matchesSearch && matchesStatus;
-  });
+  const filteredPrograms = useMemo(() => {
+    const needle = searchQuery.trim().toLowerCase();
+    return programs.filter((program) => {
+      const matchesSearch =
+        !needle ||
+        program.title.toLowerCase().includes(needle) ||
+        program.description.toLowerCase().includes(needle);
+      const matchesStatus =
+        filterStatus === "" ||
+        (filterStatus === "published" && program.isPublished) ||
+        (filterStatus === "draft" && !program.isPublished);
+      return matchesSearch && matchesStatus;
+    });
+  }, [programs, searchQuery, filterStatus]);
+
+  const rows = sortKey ? sortRows(filteredPrograms, sortKey, sortDirection) : filteredPrograms;
+
+  // Clearing a filter must not leave the reader on page 4 of an empty window.
+  // Derived during render rather than in an effect, so typing in the search box
+  // costs one render instead of two.
+  const viewKey = `${searchQuery}:${filterStatus}:${sortKey}:${sortDirection}`;
+  const [prevViewKey, setPrevViewKey] = useState(viewKey);
+  if (viewKey !== prevViewKey) {
+    setPrevViewKey(viewKey);
+    setPage(1);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const visible = rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const hasFilters = searchQuery.trim() !== "" || filterStatus !== "";
+
+  function clearFilters() {
+    setSearchQuery("");
+    setFilterStatus("");
+  }
 
   const columns: Column<ProgramAdmin>[] = [
     {
       key: "title",
       label: "Title",
       sortable: true,
-      render: (value, row) => (
-        <div>
-          <p className="font-medium text-stone-900">{row.title}</p>
-          <p className="text-xs text-stone-500">{row.slug}</p>
+      render: (_value, row) => (
+        <div className="min-w-0">
+          <p className="break-words font-medium text-stone-900">{row.title}</p>
+          <p className="truncate font-mono text-xs text-stone-500">{row.slug}</p>
         </div>
       ),
     },
     {
       key: "description",
       label: "Description",
+      sortable: true,
       render: (value) => (
         <p className="max-w-xs truncate text-sm text-stone-600">{String(value ?? "")}</p>
       ),
@@ -94,15 +133,23 @@ export function ProgramsList() {
     {
       key: "isPublished",
       label: "Status",
+      align: "center",
+      sortable: true,
       render: (value) => (
-        <Badge tone={value ? "neutral" : "brand"}>{value ? "Published" : "Draft"}</Badge>
+        <Badge tone={value ? "success" : "neutral"} dot>
+          {value ? "Published" : "Draft"}
+        </Badge>
       ),
     },
     {
       key: "createdAt",
       label: "Created",
+      sortable: true,
+      align: "right",
       render: (value) => (
-        <p className="text-sm text-stone-600">{new Date(String(value)).toLocaleDateString()}</p>
+        <p className="whitespace-nowrap text-sm tabular-nums text-stone-600">
+          {new Date(String(value)).toLocaleDateString()}
+        </p>
       ),
     },
   ];
@@ -113,12 +160,13 @@ export function ProgramsList() {
       await deleteProgram(program.id);
       setDeleteDialog({ open: false, program: null });
       await loadPrograms();
+      showToast(`“${program.title}” has been deleted.`, "success");
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(`Failed to delete program: ${err.message}`);
-      } else {
-        setError("Failed to delete program");
-      }
+      showToast(
+        err instanceof ApiError ? err.message : "Couldn't delete this program. Please try again.",
+        "error",
+      );
+      setDeleteDialog({ open: false, program: null });
     } finally {
       setActionLoading(false);
     }
@@ -130,12 +178,12 @@ export function ProgramsList() {
       await publishProgram(program.id, publish);
       setPublishDialog({ open: false, program: null, publish: true });
       await loadPrograms();
+      showToast(publish ? `“${program.title}” is live.` : `“${program.title}” is back in draft.`, "success");
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(`Failed to ${publish ? "publish" : "unpublish"} program: ${err.message}`);
-      } else {
-        setError(`Failed to ${publish ? "publish" : "unpublish"} program`);
-      }
+      showToast(
+        err instanceof ApiError ? err.message : `Couldn't ${publish ? "publish" : "unpublish"} this program.`,
+        "error",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -146,11 +194,9 @@ export function ProgramsList() {
       await createProgram(data);
       setCreateFormOpen(false);
       await loadPrograms();
+      showToast("Program created.", "success");
     } catch (err) {
-      if (err instanceof ApiError) {
-        throw err;
-      }
-      throw new Error("Failed to create program");
+      throw err instanceof ApiError ? err : new Error("Failed to create program");
     }
   }
 
@@ -161,15 +207,15 @@ export function ProgramsList() {
       setEditFormOpen(false);
       setEditingProgram(null);
       await loadPrograms();
+      showToast("Program updated.", "success");
     } catch (err) {
-      if (err instanceof ApiError) {
-        throw err;
-      }
-      throw new Error("Failed to update program");
+      throw err instanceof ApiError ? err : new Error("Failed to update program");
     }
   }
 
   function handleView(program: ProgramAdmin) {
+    // The public program page is the only place this content renders as a
+    // reader sees it, so "view" means leaving the admin shell.
     router.push(`/programs/${program.slug}`);
   }
 
@@ -178,22 +224,24 @@ export function ProgramsList() {
     setEditFormOpen(true);
   }
 
-  if (error) {
-    return <ErrorState title="Error loading programs" description={error} onRetry={loadPrograms} />;
+  // Only a failed *list* load may replace the table; an action failure belongs
+  // in a toast, otherwise one bad delete would blank the whole screen.
+  if (error && !loading) {
+    return <ErrorState title="Couldn't load programs" description={error} onRetry={() => void loadPrograms()} />;
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-2xl text-sm text-stone-600">Manage Flagship Impact Programs</p>
+      <ListHeader description="Programs are the flagship initiatives shown on the public site. Unpublished programs stay in draft and are invisible to visitors.">
         <Button onClick={() => setCreateFormOpen(true)}>
-          <Plus className="size-4" aria-hidden="true" />
-          Create Program
+          <Plus aria-hidden="true" className="size-4" />
+          Add program
         </Button>
-      </div>
+      </ListHeader>
 
       <SearchFilterBar
-        searchPlaceholder="Search programs..."
+        searchLabel="Search programs"
+        searchPlaceholder="Search by title or description..."
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
         filters={[
@@ -208,58 +256,82 @@ export function ProgramsList() {
             onChange: setFilterStatus,
           },
         ]}
-        onClearFilters={() => {
-          setSearchQuery("");
-          setFilterStatus("");
-        }}
+        onClearFilters={clearFilters}
       />
 
       <DataTable
         columns={columns}
-        data={filteredPrograms}
+        data={visible}
         loading={loading}
-        empty={!loading && filteredPrograms.length === 0}
-        emptyTitle="No programs found"
-        emptyDescription="Create your first program to get started."
+        caption="Programs"
+        minWidth={760}
+        onSort={(key, direction) => {
+          setSortKey(key);
+          setSortDirection(direction);
+        }}
+        sortKey={sortKey ?? undefined}
+        sortDirection={sortDirection}
+        empty={!loading && rows.length === 0}
+        emptyTitle={hasFilters ? "No programs match these filters" : "No programs yet"}
+        emptyDescription={
+          hasFilters
+            ? "Try a different search term or clear the status filter."
+            : "Create a program and it will appear here, ready to publish."
+        }
         emptyAction={
-          <Button onClick={() => setCreateFormOpen(true)} size="sm">
-            <Plus className="size-4" aria-hidden="true" />
-            Create Program
-          </Button>
+          hasFilters ? (
+            <Button variant="secondary" size="sm" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => setCreateFormOpen(true)}>
+              <Plus aria-hidden="true" className="size-4" />
+              Add program
+            </Button>
+          )
+        }
+        rangeLabel={
+          rows.length > 0
+            ? `Showing ${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, rows.length)} of ${rows.length.toLocaleString()}`
+            : undefined
         }
         rowActions={(program) => (
           <>
-            <Button variant="ghost" size="sm" title="View" onClick={() => handleView(program)}>
-              <Eye className="size-4" />
-            </Button>
-            <Button variant="ghost" size="sm" title="Edit" onClick={() => handleEdit(program)}>
-              <Edit className="size-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              title={program.isPublished ? "Unpublish" : "Publish"}
+            <RowAction icon={Eye} label={`View ${program.title} on the site`} onClick={() => handleView(program)} />
+            <RowAction icon={Edit} label={`Edit ${program.title}`} onClick={() => handleEdit(program)} />
+            <RowAction
+              icon={program.isPublished ? PowerOff : Power}
+              label={program.isPublished ? `Unpublish ${program.title}` : `Publish ${program.title}`}
               onClick={() => setPublishDialog({ open: true, program, publish: !program.isPublished })}
-            >
-              {program.isPublished ? <PowerOff className="size-4" /> : <Power className="size-4" />}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Delete"
+            />
+            <RowAction
+              icon={Trash2}
+              variant="danger"
+              label={`Delete ${program.title}`}
               onClick={() => setDeleteDialog({ open: true, program })}
-            >
-              <Trash2 className="size-4 text-error" />
-            </Button>
+            />
           </>
         )}
       />
 
-      <Modal open={createFormOpen} onClose={() => setCreateFormOpen(false)} title="Create Program">
-        <ProgramForm onSubmit={handleCreate} onCancel={() => setCreateFormOpen(false)} />
+      <ClientPagination
+        currentPage={safePage}
+        totalPages={totalPages}
+        onPageChange={setPage}
+        totalItems={rows.length}
+        pageSize={PAGE_SIZE}
+      />
+
+      <Modal open={createFormOpen} onClose={() => setCreateFormOpen(false)} title="Add Program">
+        <ProgramForm onSubmit={handleCreate} onCancel={() => setCreateFormOpen(false)} submitLabel="Add Program" />
       </Modal>
 
-      <Modal open={editFormOpen} onClose={() => setEditFormOpen(false)} title="Edit Program">
+      <Modal
+        open={editFormOpen}
+        onClose={() => setEditFormOpen(false)}
+        title="Edit Program"
+        key={editingProgram?.id}
+      >
         {editingProgram && (
           <ProgramForm
             program={editingProgram}
@@ -268,7 +340,7 @@ export function ProgramsList() {
               setEditFormOpen(false);
               setEditingProgram(null);
             }}
-            submitLabel="Update Program"
+            submitLabel="Save changes"
           />
         )}
       </Modal>
@@ -277,9 +349,13 @@ export function ProgramsList() {
         open={deleteDialog.open}
         onClose={() => setDeleteDialog({ open: false, program: null })}
         onConfirm={() => deleteDialog.program && handleDelete(deleteDialog.program)}
-        title="Delete Program"
-        message={`Are you sure you want to delete "${deleteDialog.program?.title}"? This action cannot be undone.`}
-        confirmLabel="Delete"
+        title="Delete this program?"
+        message={
+          deleteDialog.program
+            ? `“${deleteDialog.program.title}” will be removed, along with anything linked to it. This can’t be undone.`
+            : "This program will be removed. This can’t be undone."
+        }
+        confirmLabel="Delete program"
         variant="danger"
         loading={actionLoading}
       />
@@ -288,8 +364,16 @@ export function ProgramsList() {
         open={publishDialog.open}
         onClose={() => setPublishDialog({ open: false, program: null, publish: true })}
         onConfirm={() => publishDialog.program && handlePublish(publishDialog.program, publishDialog.publish)}
-        title={publishDialog.publish ? "Publish Program" : "Unpublish Program"}
-        message={`Are you sure you want to ${publishDialog.publish ? "publish" : "unpublish"} "${publishDialog.program?.title}"?`}
+        title={publishDialog.publish ? "Publish this program?" : "Unpublish this program?"}
+        message={
+          publishDialog.program
+            ? publishDialog.publish
+              ? `“${publishDialog.program.title}” becomes visible on the public site as soon as it is published.`
+              : `“${publishDialog.program.title}” disappears from the public site and returns to draft.`
+            : publishDialog.publish
+              ? "This program becomes visible on the public site as soon as it is published."
+              : "This program disappears from the public site and returns to draft."
+        }
         confirmLabel={publishDialog.publish ? "Publish" : "Unpublish"}
         loading={actionLoading}
       />

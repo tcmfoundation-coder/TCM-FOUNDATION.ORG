@@ -4,6 +4,7 @@ import { getProgramBySlug } from "@/lib/api/programs";
 import { fetchOrNotFound } from "@/lib/api/fetch-or-not-found";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { buttonStyles } from "@/components/ui/button";
+import { Magnetic } from "@/components/ui/magnetic";
 import { buildMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/programs/[slug]">): Promise<Metadata> {
@@ -53,9 +54,11 @@ export default async function ProgramDetailPage({ params }: PageProps<"/programs
 
       {program.ctaUrl && program.ctaLabel && (
         <div className="mt-10">
-          <Link href={program.ctaUrl} className={buttonStyles({ variant: "primary" })}>
-            {program.ctaLabel}
-          </Link>
+          <Magnetic>
+            <Link href={program.ctaUrl} className={buttonStyles({ variant: "primary" })}>
+              {program.ctaLabel}
+            </Link>
+          </Magnetic>
         </div>
       )}
     </main>

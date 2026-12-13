@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LinkPill, LinkPillRow } from "@/components/ui/link-pill";
 import { BookOpen } from "lucide-react";
 import { listArticles } from "@/lib/api/articles";
 import { listCategories } from "@/lib/api/categories";
@@ -34,31 +34,20 @@ export default async function ArticlesIndexPage({
       </h1>
 
       {categories.length > 0 && (
-        <div className="mb-10 flex flex-wrap gap-2">
-          <Link
-            href="/resources/articles"
-            className={`rounded-sm px-3.5 py-1.5 text-sm font-medium ${
-              !selectedCategory
-                ? "bg-brand-600 text-white"
-                : "border border-stone-200 text-stone-600 hover:border-brand-300"
-            }`}
-          >
+        <LinkPillRow className="mb-10">
+          <LinkPill href="/resources/articles" active={!selectedCategory}>
             All
-          </Link>
+          </LinkPill>
           {categories.map((cat) => (
-            <Link
+            <LinkPill
               key={cat.id}
               href={`/resources/articles?category=${cat.slug}`}
-              className={`rounded-sm px-3.5 py-1.5 text-sm font-medium ${
-                selectedCategory === cat.slug
-                  ? "bg-brand-600 text-white"
-                  : "border border-stone-200 text-stone-600 hover:border-brand-300"
-              }`}
+              active={selectedCategory === cat.slug}
             >
               {cat.name}
-            </Link>
+            </LinkPill>
           ))}
-        </div>
+        </LinkPillRow>
       )}
 
       {articles.length === 0 ? (
@@ -70,6 +59,7 @@ export default async function ArticlesIndexPage({
         <div className="grid gap-6 md:grid-cols-3">
           {articles.map((article) => (
             <ResourceCard
+              headingLevel={2}
               key={article.id}
               href={`/resources/articles/${article.slug}`}
               title={article.title}

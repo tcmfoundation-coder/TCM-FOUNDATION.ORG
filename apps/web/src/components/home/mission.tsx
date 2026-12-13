@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { RevealGroup } from "../ui/reveal";
 import { listPrograms } from "@/lib/api/programs";
 
 /**
@@ -25,7 +26,7 @@ export async function Mission() {
 
   return (
     <section className="mx-auto max-w-6xl px-6 py-16 md:py-24">
-      <div className="grid items-center gap-10 md:grid-cols-2 md:gap-16">
+      <RevealGroup className="grid items-center gap-10 md:grid-cols-2 md:gap-16">
         <div className="flex flex-col gap-5">
           <p className="text-xs font-medium uppercase tracking-[0.14em] text-brand-700">Our Mission</p>
           <h2 className="font-display text-3xl font-medium tracking-tight text-stone-900 md:text-4xl">
@@ -46,7 +47,7 @@ export async function Mission() {
             Our Story
             <ArrowRight
               aria-hidden="true"
-              className="size-4 transition-transform duration-300 group-hover:translate-x-1"
+              className="size-4 transition-transform duration-(--motion-base) ease-soft group-hover:translate-x-1"
             />
           </Link>
         </div>
@@ -76,7 +77,7 @@ export async function Mission() {
             </svg>
           )}
         </div>
-      </div>
+      </RevealGroup>
     </section>
   );
 }

@@ -30,7 +30,7 @@ export default async function DownloadsIndexPage() {
             <Link
               key={download.id}
               href={`/resources/downloads/${download.slug}`}
-              className="flex flex-col gap-3 border border-stone-200 p-6 transition-colors hover:border-brand-300"
+              className="flex flex-col gap-3 rounded-sm border border-stone-200 p-6 transition-colors hover:border-brand-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
             >
               <DownloadIcon aria-hidden="true" className="size-5 text-brand-700" />
               <h2 className="font-display text-lg font-medium text-stone-900">{download.title}</h2>

@@ -7,7 +7,9 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Modal } from "../ui/modal";
 import { ErrorState } from "../ui/error-state";
+import { ListHeader } from "./list-header";
 import { AuditLogDetail } from "./audit-log-detail";
+import { sortRows } from "@/lib/table-sort";
 import {
   listAuditLogs,
   AUDIT_ACTION_LABELS,
@@ -28,6 +30,8 @@ export function AuditLogList() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterAction, setFilterAction] = useState("");
   const [filterEntityType, setFilterEntityType] = useState("");
+  const [sortKey, setSortKey] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const [total, setTotal] = useState(0);
   // Bumped by "Try Again" to re-run the effect without duplicating the fetch.
@@ -89,6 +93,15 @@ export function AuditLogList() {
     setDetailModalOpen(true);
   }
 
+  function clearFilters() {
+    // The action/entity filters are server-side, so clearing them starts a
+    // request — show that rather than leaving the previous rows on screen.
+    setLoading(true);
+    setSearchQuery("");
+    setFilterAction("");
+    setFilterEntityType("");
+  }
+
   // Only the free-text box filters client-side: the API has no search
   // parameter, so this necessarily searches the loaded page rather than the
   // whole log. `truncated` below tells the reader when that distinction bites.
@@ -104,6 +117,13 @@ export function AuditLogList() {
 
   const truncated = total > logs.length;
 
+  // Sorting is client-side over the loaded page, same honest scope as the
+  // search box above: it orders what is here, it cannot reach older records.
+  const rows = sortKey ? sortRows(filteredLogs, sortKey, sortDirection) : filteredLogs;
+
+  const hasFilters =
+    searchQuery.trim() !== "" || filterAction !== "" || filterEntityType !== "";
+
   const columns: Column<AuditLog>[] = [
     {
       key: "action",
@@ -114,14 +134,17 @@ export function AuditLogList() {
     {
       key: "entityType",
       label: "Entity",
+      sortable: true,
       render: (value, row) => (
-        <div>
+        <div className="min-w-0">
           <p className="text-sm text-stone-900">{row.entityType}</p>
-          {row.entityId && <p className="text-xs text-stone-500">{row.entityId}</p>}
+          {row.entityId && <p className="truncate font-mono text-xs text-stone-500">{row.entityId}</p>}
         </div>
       ),
     },
     {
+      // No `sortable`: the value lives on a relation (`actor.email`), and
+      // sorting here reads plain fields only.
       key: "actor",
       label: "Actor",
       render: (value, row) => (
@@ -131,17 +154,22 @@ export function AuditLogList() {
     {
       key: "createdAt",
       label: "Timestamp",
+      sortable: true,
+      align: "right",
       render: (value) => (
-        <p className="text-sm text-stone-600">{new Date(String(value)).toLocaleString()}</p>
+        <p className="whitespace-nowrap text-sm tabular-nums text-stone-600">
+          {new Date(String(value)).toLocaleString()}
+        </p>
       ),
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="max-w-2xl text-sm text-stone-600">Read-only record of privileged actions across the system.</p>
+      <ListHeader description="Read-only record of privileged actions across the system — who changed what, and when. Nothing here can be edited or deleted from this screen." />
 
       <SearchFilterBar
+        searchLabel="Search the audit log"
         searchPlaceholder="Search by action, entity, or actor email..."
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
@@ -177,11 +205,7 @@ export function AuditLogList() {
             onChange: changeFilter(setFilterEntityType),
           },
         ]}
-        onClearFilters={() => {
-          setSearchQuery("");
-          setFilterAction("");
-          setFilterEntityType("");
-        }}
+        onClearFilters={clearFilters}
       />
 
       {/* A failed load previously fell through to the table's empty state,
@@ -204,21 +228,48 @@ export function AuditLogList() {
           )}
           <DataTable
             columns={columns}
-            data={filteredLogs}
+            data={rows}
             loading={loading}
-            empty={!loading && filteredLogs.length === 0}
-            emptyTitle="No audit logs found"
-            emptyDescription="Audit logs will appear here when privileged actions are performed."
+            caption="Audit log entries"
+            minWidth={820}
+            onSort={(key, direction) => {
+              setSortKey(key);
+              setSortDirection(direction);
+            }}
+            sortKey={sortKey ?? undefined}
+            sortDirection={sortDirection}
+            empty={!loading && rows.length === 0}
+            emptyTitle={hasFilters ? "No entries match these filters" : "No audit logs found"}
+            emptyDescription={
+              hasFilters
+                ? "Try a broader search term, or clear the Action and Entity Type filters."
+                : "Audit logs will appear here when privileged actions are performed."
+            }
+            emptyAction={
+              hasFilters ? (
+                <Button variant="secondary" size="sm" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
             rowActions={(item) => (
-              <Button variant="ghost" size="sm" title="View Details" onClick={() => handleView(item)}>
-                View
+              <Button variant="ghost" size="sm" onClick={() => handleView(item)}>
+                View details
               </Button>
             )}
           />
         </>
       )}
 
-      <Modal open={detailModalOpen} onClose={() => setDetailModalOpen(false)} title="Audit Log Details">
+      <Modal
+        open={detailModalOpen}
+        onClose={() => setDetailModalOpen(false)}
+        title="Audit log details"
+        size="lg"
+        // Remount per entry so the previous entry's expanded JSON cannot be
+        // shown under the new entry's heading for a frame.
+        key={selectedLog?.id}
+      >
         {selectedLog && (
           <AuditLogDetail
             log={selectedLog}

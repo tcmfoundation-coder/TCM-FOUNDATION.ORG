@@ -4,6 +4,7 @@ import { listBlogPosts } from "@/lib/api/blog";
 import { ResourceCard } from "../content/resource-card";
 import { EmptyState } from "../ui/empty-state";
 import { buttonStyles } from "../ui/button";
+import { RevealGroup } from "../ui/reveal";
 
 export async function ResourcesPreview() {
   const response = await listBlogPosts({ take: 3 });
@@ -24,7 +25,7 @@ export async function ResourcesPreview() {
         />
       ) : (
         <>
-          <div className="grid gap-6 md:grid-cols-3">
+          <RevealGroup className="grid gap-6 md:grid-cols-3">
             {posts.map((post) => (
               <ResourceCard
                 key={post.id}
@@ -35,7 +36,7 @@ export async function ResourcesPreview() {
                 image={post.coverImage}
               />
             ))}
-          </div>
+          </RevealGroup>
           <div className="mt-10">
             <Link href="/resources" className={buttonStyles({ variant: "secondary" })}>
               View All Resources

@@ -83,7 +83,8 @@ export function Analytics() {
         <div
           role="region"
           aria-label="Cookie consent"
-          className="fixed inset-x-0 bottom-0 z-50 border-t border-stone-200 bg-white px-6 py-4 shadow-lg"
+          data-cookie-banner=""
+          className="fixed inset-x-0 bottom-0 z-50 border-t border-stone-200 bg-white px-6 py-4 shadow-raised"
         >
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
             <p className="text-sm text-stone-600">

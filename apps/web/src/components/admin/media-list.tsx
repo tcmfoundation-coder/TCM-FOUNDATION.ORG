@@ -1,13 +1,16 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Upload, Edit, Trash2, Eye, Download } from "lucide-react";
+import { Upload, Edit, Trash2, Eye, Download, FileText, Video } from "lucide-react";
 import { Button } from "../ui/button";
 import { DataTable, Column } from "./data-table";
 import { SearchFilterBar } from "./search-filter-bar";
 import { ConfirmDialog } from "./confirm-dialog";
 import { ErrorState } from "../ui/error-state";
 import { Modal } from "../ui/modal";
+import { ListHeader } from "./list-header";
+import { RowAction } from "./row-action";
+import { showToast } from "../ui/toast";
 import { MediaUploadForm } from "./media-upload-form";
 import { MediaEditForm } from "./media-edit-form";
 import {
@@ -16,6 +19,8 @@ import {
   updateMedia,
   type Media,
 } from "@/lib/api/media";
+import { ApiError } from "@/lib/api-client";
+import { sortRows } from "@/lib/table-sort";
 
 export function MediaList() {
   const [media, setMedia] = useState<Media[]>([]);
@@ -31,9 +36,17 @@ export function MediaList() {
   const [actionLoading, setActionLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState("");
+  const [sortKey, setSortKey] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   useEffect(() => {
+    // `loadMedia` is also the error state's retry action below; its setState
+    // calls only ever run after an `await`, never synchronously during this
+    // effect, so there is no render cascade despite the rule's shared-function
+    // heuristic. The empty deps are deliberate: the type filter is applied
+    // client-side below, so refetching on every keystroke would be waste.
     loadMedia();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function loadMedia() {
@@ -46,7 +59,7 @@ export function MediaList() {
       });
       setMedia(response.items);
     } catch (err) {
-      setError("Failed to load media");
+      setError(err instanceof ApiError ? err.message : "Failed to load media");
       console.error("Media load error:", err);
     } finally {
       setLoading(false);
@@ -60,10 +73,18 @@ export function MediaList() {
 
   async function handleUpdate(data: { altText: string }) {
     if (!editingMedia) return;
-    await updateMedia(editingMedia.id, data);
-    setEditingMedia(null);
-    setEditFormOpen(false);
-    await loadMedia();
+    try {
+      await updateMedia(editingMedia.id, data);
+      setEditingMedia(null);
+      setEditFormOpen(false);
+      await loadMedia();
+      showToast("Alt text updated.", "success");
+    } catch (err) {
+      showToast(
+        err instanceof ApiError ? err.message : "Couldn't update this file. Please try again.",
+        "error",
+      );
+    }
   }
 
   async function handleDelete(mediaItem: Media) {
@@ -72,8 +93,13 @@ export function MediaList() {
       await deleteMedia(mediaItem.id);
       setDeleteDialog({ open: false, item: null });
       await loadMedia();
+      showToast(`“${mediaItem.altText}” has been deleted.`, "success");
     } catch (err) {
-      console.error("Delete error:", err);
+      showToast(
+        err instanceof ApiError ? err.message : "Couldn't delete this file. Please try again.",
+        "error",
+      );
+      setDeleteDialog({ open: false, item: null });
     } finally {
       setActionLoading(false);
     }
@@ -85,7 +111,7 @@ export function MediaList() {
   }
 
   function handleView(mediaItem: Media) {
-    window.open(mediaItem.secureUrl, "_blank");
+    window.open(mediaItem.secureUrl, "_blank", "noopener,noreferrer");
   }
 
   function handleDownload(mediaItem: Media) {
@@ -109,55 +135,83 @@ export function MediaList() {
     return matchesSearch && matchesType;
   });
 
+  const rows = sortKey ? sortRows(filteredMedia, sortKey, sortDirection) : filteredMedia;
+
+  const hasFilters = searchQuery.trim() !== "" || filterType !== "";
+
   const columns: Column<Media>[] = [
     {
       key: "altText",
-      label: "Alt Text",
+      label: "Alt text",
       sortable: true,
       render: (value, row) => (
-        <div>
-          <p className="font-medium text-stone-900">{row.altText}</p>
-          <p className="text-xs text-stone-500">{row.type}</p>
+        <div className="min-w-0">
+          <p className="break-words font-medium text-stone-900">{row.altText}</p>
+          <p className="truncate font-mono text-xs text-stone-500">{row.cloudinaryPublicId}</p>
         </div>
       ),
     },
     {
-      key: "secureUrl",
-      label: "Preview",
-      render: (value, row) => {
+      key: "type",
+      label: "Type",
+      sortable: true,
+      render: (_value, row) => {
+        // Fixed box + lazy decoding keeps the row height stable while the
+        // thumbnail arrives, so loading a list doesn't shove the table around.
         if (row.type === "IMAGE") {
           return (
+            // Cloudinary assets are runtime URLs, not build-time images:
+            // next/image would need a remote loader configured per origin, and
+            // a 48px thumbnail gains nothing from it.
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={row.secureUrl}
-              alt={row.altText}
-              className="h-12 w-12 rounded object-cover"
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="size-12 rounded-sm border border-stone-200 object-cover"
             />
           );
         }
-        return <span className="text-sm text-stone-600">{row.type}</span>;
+        const Icon = row.type === "VIDEO" ? Video : FileText;
+        return (
+          <span className="flex items-center gap-2 text-sm text-stone-600">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-sm border border-stone-200 bg-stone-50 text-stone-500">
+              <Icon aria-hidden="true" className="size-5" />
+            </span>
+            {row.type === "VIDEO" ? "Video" : "Document"}
+          </span>
+        );
       },
     },
     {
       key: "createdAt",
       label: "Uploaded",
+      sortable: true,
       render: (value) => (
-        <p className="text-sm text-stone-600">{new Date(String(value)).toLocaleDateString()}</p>
+        <p className="whitespace-nowrap text-sm tabular-nums text-stone-600">
+          {new Date(String(value)).toLocaleDateString()}
+        </p>
       ),
     },
   ];
 
+  if (error && !loading) {
+    return <ErrorState title="Couldn't load media" description={error} onRetry={() => void loadMedia()} />;
+  }
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-2xl text-sm text-stone-600">Upload and manage images and other media files</p>
+      <ListHeader description="Images and files used across the site. Alt text is what screen readers read and what search engines index, so every image needs one.">
         <Button onClick={() => setUploadFormOpen(true)}>
-          <Upload className="size-4" aria-hidden="true" />
-          Upload
+          <Upload aria-hidden="true" className="size-4" />
+          Upload media
         </Button>
-      </div>
+      </ListHeader>
 
       <SearchFilterBar
-        searchPlaceholder="Search by alt text or ID..."
+        searchLabel="Search media"
+        searchPlaceholder="Search by alt text or file ID..."
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
         filters={[
@@ -181,51 +235,69 @@ export function MediaList() {
 
       <DataTable
         columns={columns}
-        data={filteredMedia}
+        data={rows}
         loading={loading}
-        empty={!loading && filteredMedia.length === 0}
-        emptyTitle="No media found"
-        emptyDescription="Upload your first media file to get started."
+        caption="Media library files"
+        minWidth={720}
+        onSort={(key, direction) => {
+          setSortKey(key);
+          setSortDirection(direction);
+        }}
+        sortKey={sortKey ?? undefined}
+        sortDirection={sortDirection}
+        empty={!loading && rows.length === 0}
+        emptyTitle={hasFilters ? "No media matches these filters" : "No media yet"}
+        emptyDescription={
+          hasFilters
+            ? "Try a different search term or clear the type filter."
+            : "Upload a file and it will appear here, ready to use in content forms."
+        }
         emptyAction={
-          <Button onClick={() => setUploadFormOpen(true)} size="sm">
-            <Upload className="size-4" aria-hidden="true" />
-            Upload
-          </Button>
+          hasFilters ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setSearchQuery("");
+                setFilterType("");
+              }}
+            >
+              Clear filters
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => setUploadFormOpen(true)}>
+              <Upload aria-hidden="true" className="size-4" />
+              Upload media
+            </Button>
+          )
         }
         rowActions={(item) => (
           <>
-            <Button variant="ghost" size="sm" title="View" onClick={() => handleView(item)}>
-              <Eye className="size-4" />
-            </Button>
-            <Button variant="ghost" size="sm" title="Download" onClick={() => handleDownload(item)}>
-              <Download className="size-4" />
-            </Button>
-            <Button variant="ghost" size="sm" title="Edit" onClick={() => handleEdit(item)}>
-              <Edit className="size-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Delete"
+            <RowAction icon={Eye} label={`Open ${item.altText} in a new tab`} onClick={() => handleView(item)} />
+            <RowAction icon={Download} label={`Download ${item.altText}`} onClick={() => handleDownload(item)} />
+            <RowAction icon={Edit} label={`Edit alt text for ${item.altText}`} onClick={() => handleEdit(item)} />
+            <RowAction
+              icon={Trash2}
+              variant="danger"
+              label={`Delete ${item.altText}`}
               onClick={() => setDeleteDialog({ open: true, item })}
-            >
-              <Trash2 className="size-4 text-error" />
-            </Button>
+            />
           </>
         )}
       />
 
-      <Modal open={uploadFormOpen} onClose={() => setUploadFormOpen(false)} title="Upload Media">
+      <Modal open={uploadFormOpen} onClose={() => setUploadFormOpen(false)} title="Upload media">
         <MediaUploadForm onSubmit={handleUpload} onCancel={() => setUploadFormOpen(false)} />
       </Modal>
 
-      <Modal open={editFormOpen} onClose={() => setEditFormOpen(false)} title="Edit Media">
+      <Modal
+        open={editFormOpen}
+        onClose={() => setEditFormOpen(false)}
+        title="Edit media"
+        key={editingMedia?.id}
+      >
         {editingMedia && (
-          <MediaEditForm
-            media={editingMedia}
-            onSubmit={handleUpdate}
-            onCancel={() => setEditFormOpen(false)}
-          />
+          <MediaEditForm media={editingMedia} onSubmit={handleUpdate} onCancel={() => setEditFormOpen(false)} />
         )}
       </Modal>
 
@@ -233,9 +305,13 @@ export function MediaList() {
         open={deleteDialog.open}
         onClose={() => setDeleteDialog({ open: false, item: null })}
         onConfirm={() => deleteDialog.item && handleDelete(deleteDialog.item)}
-        title="Delete Media"
-        message="Are you sure you want to delete this media file? This action cannot be undone."
-        confirmLabel="Delete"
+        title="Delete this file?"
+        message={
+          deleteDialog.item
+            ? `“${deleteDialog.item.altText}” will be removed from the media library. Anything already showing it on the site may break. This can’t be undone.`
+            : "This file will be removed from the media library. This can’t be undone."
+        }
+        confirmLabel="Delete file"
         variant="danger"
         loading={actionLoading}
       />

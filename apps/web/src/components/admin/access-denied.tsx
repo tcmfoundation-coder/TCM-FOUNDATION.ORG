@@ -11,7 +11,9 @@ export function AccessDenied() {
     <div className="flex flex-col items-center gap-4 py-12 text-center">
       <ShieldOff aria-hidden="true" className="size-10 text-stone-400" />
       <div className="flex flex-col gap-1">
-        <h1 className="font-display text-xl font-medium text-stone-900">Access Denied</h1>
+        {/* h2, not h1: this renders inside AdminChrome, whose header owns the
+            page's single h1. */}
+        <h2 className="font-display text-xl font-medium text-stone-900">Access Denied</h2>
         <p className="max-w-sm text-sm text-stone-600">
           Your account doesn&apos;t have administrative access. If you believe this is a
           mistake, contact a Super Administrator.

@@ -3,26 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { User, ShieldCheck, ShieldAlert } from "lucide-react";
-import { Badge } from "../ui/badge";
 import { ErrorState } from "../ui/error-state";
 import { Skeleton } from "../ui/skeleton";
 import { ChangePasswordForm } from "./change-password-form";
 import { LogoutButton } from "./logout-button";
+import { StatusBadge, roleLabel } from "./status";
 import { getMyRoles, type MyRoles } from "@/lib/api/roles";
 import { ApiError } from "@/lib/api-client";
-
-const ROLE_LABELS: Record<string, string> = {
-  CONTENT_EDITOR: "Content Editor",
-  ADMINISTRATOR: "Administrator",
-  SUPER_ADMINISTRATOR: "Super Administrator",
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  PENDING_MFA: "Pending MFA",
-  ACTIVE: "Active",
-  EXPIRED: "Expired",
-  REVOKED: "Revoked",
-};
 
 export function ProfilePage() {
   const [profile, setProfile] = useState<MyRoles | null>(null);
@@ -89,21 +76,22 @@ export function ProfilePage() {
           Profile photo uploads aren&apos;t available yet.
         </p>
 
-        <dl className="grid grid-cols-2 gap-6 text-sm">
+        <dl className="grid gap-6 sm:grid-cols-2 text-sm">
           <div>
-            <dt className="text-stone-500">Email Status</dt>
+            <dt className="text-xs font-medium uppercase tracking-wide text-stone-500">Email status</dt>
             <dd className="mt-1 text-stone-900">{profile.emailVerifiedAt ? "Verified" : "Not verified"}</dd>
           </div>
           <div>
-            <dt className="text-stone-500">Roles</dt>
-            <dd className="mt-1 flex flex-wrap gap-1.5">
+            <dt className="text-xs font-medium uppercase tracking-wide text-stone-500">Roles</dt>
+            <dd className="mt-1 flex flex-col items-start gap-2">
               {profile.roles.length === 0 ? (
                 <span className="text-stone-900">No roles assigned</span>
               ) : (
                 profile.roles.map((r) => (
-                  <Badge key={r.role} tone={r.status === "ACTIVE" ? "brand" : "neutral"}>
-                    {ROLE_LABELS[r.role] ?? r.role} · {STATUS_LABELS[r.status] ?? r.status}
-                  </Badge>
+                  <span key={r.role} className="flex flex-wrap items-center gap-2">
+                    <span className="text-stone-900">{roleLabel(r.role)}</span>
+                    <StatusBadge status={r.status} />
+                  </span>
                 ))
               )}
             </dd>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Briefcase, HandHeart, Handshake, Users } from "lucide-react";
 import { ArabicAccent } from "../content/arabic-accent";
+import { RevealGroup } from "../ui/reveal";
 
 // Only the actions in the approved V1 "Get Involved" scope (Donate,
 // Partnerships, Volunteer, Careers) — no "Become a Member" or similar, which
@@ -15,6 +16,10 @@ const PRIMARY_ACTION = {
   href: "/get-involved#donate",
   verb: "Give",
   label: "Donate",
+  // "Donate" was the title and the CTA, so the tile read "GIVE / Donate /
+  // Donate →" without saying what the arrow does. The CTA now states the
+  // destination instead of repeating the label above it.
+  cta: "Go to Donate",
   icon: HandHeart,
 };
 
@@ -69,10 +74,10 @@ export function GetInvolvedBand() {
 
         {/* Deliberately not four identical tiles: Donate is the primary ask and
             is sized to say so. */}
-        <div className="grid gap-4 lg:grid-cols-3">
+        <RevealGroup className="grid gap-4 lg:grid-cols-3">
           <Link
             href={PRIMARY_ACTION.href}
-            className="group flex flex-col justify-between gap-6 rounded-sm bg-white p-6 text-brand-950 transition-transform duration-300 hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:row-span-3 lg:p-8"
+            className="group flex flex-col justify-between gap-6 rounded-sm bg-white p-6 text-brand-950 transition-transform duration-(--motion-base) ease-soft hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:row-span-3 lg:p-8"
           >
             <div className="flex flex-col gap-3">
               <PRIMARY_ACTION.icon aria-hidden="true" className="size-7 text-brand-700" />
@@ -82,10 +87,10 @@ export function GetInvolvedBand() {
               <p className="font-display text-2xl font-medium lg:text-3xl">{PRIMARY_ACTION.label}</p>
             </div>
             <span className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700">
-              {PRIMARY_ACTION.label}
+              {PRIMARY_ACTION.cta}
               <ArrowRight
                 aria-hidden="true"
-                className="size-4 transition-transform duration-300 group-hover:translate-x-1"
+                className="size-4 transition-transform duration-(--motion-base) ease-soft group-hover:translate-x-1"
               />
             </span>
           </Link>
@@ -95,7 +100,7 @@ export function GetInvolvedBand() {
               <Link
                 key={action.href}
                 href={action.href}
-                className="group flex items-center gap-4 rounded-sm border border-white/20 bg-white/5 p-5 transition-colors duration-300 hover:border-white/40 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:p-6"
+                className="group flex items-center gap-4 rounded-sm border border-white/20 bg-white/5 p-5 transition-colors duration-(--motion-base) ease-soft hover:border-white/40 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:p-6"
               >
                 <action.icon aria-hidden="true" className="size-6 shrink-0 text-white/70" />
                 <span className="flex min-w-0 flex-col">
@@ -106,12 +111,12 @@ export function GetInvolvedBand() {
                 </span>
                 <ArrowRight
                   aria-hidden="true"
-                  className="ml-auto size-4 shrink-0 text-white/70 transition-transform duration-300 group-hover:translate-x-1"
+                  className="ml-auto size-4 shrink-0 text-white/70 transition-transform duration-(--motion-base) ease-soft group-hover:translate-x-1"
                 />
               </Link>
             ))}
           </div>
-        </div>
+        </RevealGroup>
       </div>
     </section>
   );

@@ -79,7 +79,7 @@ export function UnsubscribeForm({ token }: { token: string | undefined }) {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5" aria-busy={status === "loading"}>
       <p className="text-base leading-relaxed text-stone-700">
         Confirm below and we&apos;ll stop sending you TCM Foundation updates. You can subscribe
         again at any time.

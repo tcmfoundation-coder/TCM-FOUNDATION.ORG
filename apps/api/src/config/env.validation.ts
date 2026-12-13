@@ -104,10 +104,34 @@ class EnvironmentVariables {
   API_BASE_URL?: string;
 }
 
+// dotenv turns a commented-out-with-value or present-but-blank line
+// (`EMAIL_PROVIDER=`) into the empty string, and `@IsOptional()` only skips
+// null/undefined — so an empty optional variable used to fail its @IsIn or
+// @IsNumberString constraint and abort boot. Blank means "not configured",
+// which is exactly how every consumer already treats it (`config.get(X) ??
+// default`, `if (config.get(X))`), so normalise before validating. Required
+// variables are unaffected: they carry @IsNotEmpty, which rejects undefined.
+function normalizeBlankValues(
+  config: Record<string, unknown>,
+): Record<string, unknown> {
+  const normalized: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(config)) {
+    normalized[key] =
+      typeof value === 'string' && value.trim() === '' ? undefined : value;
+  }
+
+  return normalized;
+}
+
 export function validateEnv(config: Record<string, unknown>) {
-  const validated = plainToInstance(EnvironmentVariables, config, {
-    enableImplicitConversion: true,
-  });
+  const validated = plainToInstance(
+    EnvironmentVariables,
+    normalizeBlankValues(config),
+    {
+      enableImplicitConversion: true,
+    },
+  );
   const errors = validateSync(validated, { skipMissingProperties: false });
 
   if (errors.length > 0) {

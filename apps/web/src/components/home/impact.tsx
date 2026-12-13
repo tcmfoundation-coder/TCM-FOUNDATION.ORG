@@ -2,6 +2,7 @@ import { TrendingUp } from "lucide-react";
 import { listImpactStats } from "@/lib/api/impact-stats";
 import { StatCounter } from "../content/stat-counter";
 import { EmptyState } from "../ui/empty-state";
+import { RevealGroup } from "../ui/reveal";
 
 /**
  * Figures and their labels are the client's own — nothing here is generated,
@@ -29,11 +30,11 @@ export async function Impact() {
             <p className="mb-12 text-xs font-medium uppercase tracking-[0.14em] text-brand-700 md:mb-16">
               What this community has built together
             </p>
-            <div className="grid grid-cols-2 gap-x-8 gap-y-12 md:grid-cols-4 md:gap-x-10">
+            <RevealGroup className="grid grid-cols-2 gap-x-8 gap-y-12 md:grid-cols-4 md:gap-x-10">
               {stats.map((stat) => (
                 <StatCounter key={stat.id} value={stat.value} label={stat.label} />
               ))}
-            </div>
+            </RevealGroup>
           </>
         )}
       </div>

@@ -73,7 +73,7 @@ export function SocialLinkForm({ link, onSubmit, onCancel, submitLabel = "Add So
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
+    <form noValidate onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       <Select label="Platform" error={errors.platform?.message} {...register("platform")}>

@@ -23,9 +23,9 @@ export default async function AdminUsersRolesPage() {
   // a raw error.
   if (usersRes.status === 403) {
     return (
-      <main className="mx-auto max-w-2xl px-6 py-12">
+      <div className="mx-auto max-w-2xl">
         <AccessDenied />
-      </main>
+      </div>
     );
   }
   if (!usersRes.ok) {
@@ -35,9 +35,5 @@ export default async function AdminUsersRolesPage() {
   const data = (await usersRes.json()) as StaffList;
   const users = Array.isArray(data) ? data : data?.items || [];
 
-  return (
-    <main className="mx-auto max-w-4xl px-6 py-12">
-      <UsersRolesContent initialUsers={users} canManage={isSuperAdmin} currentUserId={me.id} />
-    </main>
-  );
+  return <UsersRolesContent initialUsers={users} canManage={isSuperAdmin} currentUserId={me.id} />;
 }

@@ -3,7 +3,21 @@ import Link from "next/link";
 import { ArrowRight, Layers } from "lucide-react";
 import type { Program } from "@/lib/api/programs";
 
-export function ProgramCard({ program }: { program: Program }) {
+export function ProgramCard({
+  program,
+  headingLevel = 3,
+}: {
+  program: Program;
+  /**
+   * Heading tag for the card title. On the home page the cards sit under a
+   * section `<h2>`, so they are `<h3>`. On /programs the page's own heading is
+   * the `<h1>` and each card is a top-level section of that list, so the cards
+   * pass 2 — otherwise the page jumps straight from h1 to h3, and anyone
+   * navigating by heading outline loses a level.
+   */
+  headingLevel?: 2 | 3;
+}) {
+  const Title = headingLevel === 2 ? "h2" : "h3";
   return (
     <Link
       href={`/programs/${program.slug}`}
@@ -15,7 +29,7 @@ export function ProgramCard({ program }: { program: Program }) {
           alt={program.heroImage.altText}
           fill
           sizes="(min-width: 768px) 33vw, 100vw"
-          className="object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+          className="object-cover transition-transform duration-(--motion-base) ease-soft group-hover:scale-105"
         />
       ) : (
         // No hero image uploaded yet — the same brand-gradient treatment
@@ -43,7 +57,7 @@ export function ProgramCard({ program }: { program: Program }) {
       />
 
       <div className="relative flex flex-col gap-2 p-5 sm:p-6">
-        <h3 className="line-clamp-2 font-display text-lg font-medium text-white md:text-xl">{program.title}</h3>
+        <Title className="line-clamp-2 font-display text-lg font-medium text-white md:text-xl">{program.title}</Title>
         <p className="line-clamp-2 text-sm leading-relaxed text-white/80">{program.description}</p>
         <span className="inline-flex w-fit items-center gap-1.5 pt-1 text-sm font-medium text-white">
           Learn More

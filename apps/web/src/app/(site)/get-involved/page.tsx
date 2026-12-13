@@ -5,6 +5,7 @@ import { getSiteSettings } from "@/lib/api/site-settings";
 import { ExternalLink } from "@/components/ui/external-link";
 import { DonateVerse } from "@/components/content/donate-verse";
 import { buttonStyles } from "@/components/ui/button";
+import { Magnetic } from "@/components/ui/magnetic";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
@@ -25,7 +26,7 @@ function ActionSection({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-24 border-b border-stone-200 py-12 first:pt-0 last:border-b-0">
+    <section id={id} className="border-b border-stone-200 py-12 first:pt-0 last:border-b-0">
       <h2 className="font-display text-2xl font-medium text-stone-900 md:text-3xl">{title}</h2>
       <p className="mt-3 max-w-xl text-stone-600">{description}</p>
       <div className="mt-6">{children}</div>
@@ -55,7 +56,7 @@ export default async function GetInvolvedPage() {
           so nothing here goes further than that sentence.
 
           The CTA, its destination and the unconfigured fallback are unchanged. */}
-      <section id="donate" className="scroll-mt-24 border-b border-stone-200 py-12 first:pt-0">
+      <section id="donate" className="border-b border-stone-200 py-12 first:pt-0">
         <h2 className="font-display text-2xl font-medium text-stone-900 md:text-3xl">Donate</h2>
 
         <div className="mt-7 flex flex-col gap-7">
@@ -72,9 +73,11 @@ export default async function GetInvolvedPage() {
 
           <div>
             {settings.donateUrl ? (
-              <ExternalLink href={settings.donateUrl} showIcon={false} className={buttonStyles({ variant: "primary" })}>
-                Donate Now
-              </ExternalLink>
+              <Magnetic>
+                <ExternalLink href={settings.donateUrl} showIcon={false} className={buttonStyles({ variant: "primary" })}>
+                  Donate Now
+                </ExternalLink>
+              </Magnetic>
             ) : (
               <span className="rounded-sm border border-stone-200 px-5 py-2.5 text-sm font-medium text-stone-500">
                 Coming Soon

@@ -15,9 +15,5 @@ export default async function AdminDashboardPage() {
 
   const data = (await res.json()) as MyRoles;
 
-  return (
-    <main className="mx-auto max-w-2xl px-6 py-12">
-      <DashboardContent data={data} />
-    </main>
-  );
+  return <DashboardContent data={data} />;
 }

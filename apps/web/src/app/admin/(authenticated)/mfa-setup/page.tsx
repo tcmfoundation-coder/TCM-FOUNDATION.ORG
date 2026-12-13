@@ -1,15 +1,17 @@
 import { MfaSetupFlow } from "@/components/admin/mfa-setup-flow";
 
+// No heading here: `AdminHeader` already renders this screen's single <h1> from the
+// navigation table ("Two-Factor Setup", `lib/admin-nav.ts` EXTRA_PAGES). The page used
+// to add its own, so the workspace showed two different titles for one screen. It also
+// centred itself with `min-h-[70vh]`, which inside the workspace scroller means a form
+// taller than the viewport starts below the fold.
 export default function AdminMfaSetupPage() {
   return (
-    <main className="mx-auto flex min-h-[70vh] max-w-sm flex-col justify-center gap-8 px-6 py-16">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-display text-2xl font-medium text-stone-900">Set Up Two-Factor Authentication</h1>
-        <p className="text-sm text-stone-600">
-          Required before your privileged role activates — see the Authentication &amp; Authorization Model.
-        </p>
-      </div>
+    <div className="mx-auto flex w-full max-w-sm flex-col gap-6">
+      <p className="text-sm text-stone-600">
+        Required before your privileged role activates — see the Authentication &amp; Authorization Model.
+      </p>
       <MfaSetupFlow />
-    </main>
+    </div>
   );
 }

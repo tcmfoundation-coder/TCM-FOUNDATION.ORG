@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { Button } from "../ui/button";
-import { Badge } from "../ui/badge";
+import { Select } from "../ui/select";
 import { type SupportRequest, type SupportRequestStatus } from "@/lib/api/support";
+import { StatusBadge } from "./status";
+import { DetailField } from "./detail-field";
 
 interface SupportRequestDetailProps {
   request: SupportRequest;
@@ -12,6 +14,13 @@ interface SupportRequestDetailProps {
   onClose: () => void;
   loading: boolean;
 }
+
+const STATUS_OPTIONS: Array<{ value: SupportRequestStatus; label: string }> = [
+  { value: "NEW", label: "New" },
+  { value: "IN_PROGRESS", label: "In progress" },
+  { value: "RESOLVED", label: "Resolved" },
+  { value: "CLOSED", label: "Closed" },
+];
 
 export function SupportRequestDetail({ request, onUpdateStatus, onAssignHandler, onClose, loading }: SupportRequestDetailProps) {
   const [newStatus, setNewStatus] = useState<SupportRequestStatus>(request.status);
@@ -26,81 +35,61 @@ export function SupportRequestDetail({ request, onUpdateStatus, onAssignHandler,
     await onAssignHandler(request.id, null);
   }
 
-  const statusColors: Record<SupportRequestStatus, "neutral" | "brand"> = {
-    NEW: "brand",
-    IN_PROGRESS: "neutral",
-    RESOLVED: "brand",
-    CLOSED: "neutral",
-  };
+  const draft = newStatus !== request.status;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <Badge tone={statusColors[request.status]}>{request.status}</Badge>
-        <div className="flex items-center gap-2">
-          <select
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex items-center gap-2.5">
+          <StatusBadge status={request.status} />
+          {draft && (
+            <span role="status" className="text-xs text-stone-500">
+              Unsaved change
+            </span>
+          )}
+        </div>
+        <div className="flex items-end gap-2">
+          <Select
+            label="Move request to"
             value={newStatus}
             onChange={(e) => setNewStatus(e.target.value as SupportRequestStatus)}
-            className="rounded-md border border-stone-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
             disabled={loading}
-          >
-            <option value="NEW">New</option>
-            <option value="IN_PROGRESS">In Progress</option>
-            <option value="RESOLVED">Resolved</option>
-            <option value="CLOSED">Closed</option>
-          </select>
-          {newStatus !== request.status && (
-            <Button size="sm" onClick={handleStatusChange} disabled={loading}>
-              Update Status
-            </Button>
-          )}
+            options={STATUS_OPTIONS}
+            className="min-w-40"
+          />
+          <Button onClick={handleStatusChange} disabled={loading || !draft} className="shrink-0">
+            Update
+          </Button>
         </div>
       </div>
 
-      <div className="grid gap-4">
-        <div>
-          <p className="text-sm font-medium text-stone-700">Service</p>
-          <p className="text-stone-900">{request.service.name}</p>
-        </div>
-
-        <div>
-          <p className="text-sm font-medium text-stone-700">Requester</p>
-          <p className="text-stone-900">{request.requesterName}</p>
-          <p className="text-sm text-stone-600">{request.requesterEmail}</p>
-          {request.requesterPhone && <p className="text-sm text-stone-600">{request.requesterPhone}</p>}
-        </div>
-
-        <div>
-          <p className="text-sm font-medium text-stone-700">Message</p>
-          <p className="text-stone-900 whitespace-pre-wrap">{request.message}</p>
-        </div>
-
-        <div>
-          <p className="text-sm font-medium text-stone-700">Assigned To</p>
+      <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+        <DetailField label="Service">{request.service.name}</DetailField>
+        <DetailField label="Requester">
+          <span className="block text-stone-900">{request.requesterName}</span>
+          <span className="block text-sm text-stone-600">{request.requesterEmail}</span>
+          {request.requesterPhone && <span className="block text-sm text-stone-600">{request.requesterPhone}</span>}
+        </DetailField>
+        <DetailField label="Assigned to" className="sm:col-span-2">
           {request.handledBy ? (
-            <div className="flex items-center gap-2">
-              <p className="text-stone-900">{request.handledBy.email}</p>
-              <Button size="sm" variant="secondary" onClick={handleUnassign} disabled={loading}>
+            <span className="flex flex-wrap items-center gap-3">
+              <span className="text-stone-900">{request.handledBy.email}</span>
+              <Button variant="secondary" size="sm" onClick={handleUnassign} disabled={loading}>
                 Unassign
               </Button>
-            </div>
+            </span>
           ) : (
-            <p className="text-sm text-stone-600">Unassigned</p>
+            <span className="text-sm text-stone-600">Nobody yet</span>
           )}
-        </div>
+        </DetailField>
+        <DetailField label="Message" className="sm:col-span-2">
+          <span className="block whitespace-pre-wrap text-stone-900">{request.message}</span>
+        </DetailField>
+        <DetailField label="Created">{new Date(request.createdAt).toLocaleString()}</DetailField>
+        <DetailField label="Last updated">{new Date(request.updatedAt).toLocaleString()}</DetailField>
+      </dl>
 
-        <div>
-          <p className="text-sm font-medium text-stone-700">Created</p>
-          <p className="text-sm text-stone-600">{new Date(request.createdAt).toLocaleString()}</p>
-        </div>
-
-        <div>
-          <p className="text-sm font-medium text-stone-700">Last Updated</p>
-          <p className="text-sm text-stone-600">{new Date(request.updatedAt).toLocaleString()}</p>
-        </div>
-      </div>
-
-      <div className="flex justify-end gap-3 pt-4">
+      <div className="flex justify-end gap-3 border-t border-stone-200 pt-4">
         <Button variant="secondary" onClick={onClose}>
           Close
         </Button>

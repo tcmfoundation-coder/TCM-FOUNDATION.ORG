@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Badge } from "../ui/badge";
+import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { Button } from "../ui/button";
 import { Modal } from "../ui/modal";
 import { ErrorState } from "../ui/error-state";
 import { DataTable, type Column } from "./data-table";
+import { RowAction } from "./row-action";
+import { StatusBadge } from "./status";
 import { ApplicationSubmissionDetail } from "./application-submission-detail";
 import {
   listApplicationSubmissions,
@@ -18,20 +19,6 @@ import {
 import { ApiError } from "@/lib/api-client";
 
 const TAKE = 25;
-
-const STATUS_LABELS: Record<ApplicationSubmissionReviewStatus, string> = {
-  NEW: "New",
-  IN_REVIEW: "In Review",
-  ACCEPTED: "Accepted",
-  REJECTED: "Rejected",
-};
-
-const STATUS_TONES: Record<ApplicationSubmissionReviewStatus, "neutral" | "brand"> = {
-  NEW: "brand",
-  IN_REVIEW: "neutral",
-  ACCEPTED: "brand",
-  REJECTED: "neutral",
-};
 
 interface SubmissionsPage {
   items: ApplicationSubmissionSummary[];
@@ -79,6 +66,9 @@ export function ApplicationSubmissionsList({ callForApplicationId }: { callForAp
     // no render-cascade risk despite the rule's shared-function heuristic.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadSubmissions(0);
+    // `loadSubmissions` closes over `callForApplicationId`, which is the real
+    // dependency; naming the function too would refetch on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callForApplicationId]);
 
   function handleView(id: string) {
@@ -104,44 +94,52 @@ export function ApplicationSubmissionsList({ callForApplicationId }: { callForAp
       render: (_value, row) => (
         <div>
           <p className="font-medium text-stone-900">{row.applicantName}</p>
-          <p className="text-xs text-stone-500">{row.applicantEmail}</p>
+          <p className="break-all text-xs text-stone-500">{row.applicantEmail}</p>
         </div>
       ),
     },
     {
       key: "reviewStatus",
       label: "Status",
-      render: (value) => (
-        <Badge tone={STATUS_TONES[value as ApplicationSubmissionReviewStatus]}>
-          {STATUS_LABELS[value as ApplicationSubmissionReviewStatus]}
-        </Badge>
-      ),
+      align: "center",
+      render: (value) => <StatusBadge status={String(value)} />,
     },
     {
       key: "reviewedBy",
       label: "Reviewer",
-      render: (_value, row) => <p className="text-sm text-stone-600">{row.reviewedBy?.email ?? "Not yet reviewed"}</p>,
+      render: (_value, row) => (
+        <p className="break-all text-sm text-stone-600">{row.reviewedBy?.email ?? "Not yet reviewed"}</p>
+      ),
     },
     {
       key: "submittedAt",
       label: "Submitted",
-      render: (value) => <p className="text-sm text-stone-600">{new Date(String(value)).toLocaleString()}</p>,
+      align: "right",
+      render: (value) => (
+        <p className="text-sm text-stone-600 tabular-nums">{new Date(String(value)).toLocaleString()}</p>
+      ),
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-display text-xl font-medium text-stone-900">
-          {campaign?.title ?? "Application Submissions"}
-        </h1>
-        <p className="mt-1 max-w-2xl text-sm text-stone-600">
-          Review applicants and update their status for this call for applications.
+        {/* h2, not h1: AdminHeader already owns the page's single h1, and two
+            of them on one screen makes the outline unreadable for a screen
+            reader jumping between headings. */}
+        <h2 className="font-display text-xl font-medium text-stone-900">
+          {campaign?.title ?? "Application submissions"}
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-stone-600">
+          {total.toLocaleString()} submission{total === 1 ? "" : "s"} for this call for applications. Select a row to read
+          the answers and set a decision.
         </p>
       </div>
 
       {error ? (
-        <ErrorState title="Couldn't load submissions" description={error} onRetry={() => void loadSubmissions(skip)} />
+        <div role="alert">
+          <ErrorState title="Couldn't load submissions" description={error} onRetry={() => void loadSubmissions(skip)} />
+        </div>
       ) : (
         <>
           <DataTable
@@ -149,17 +147,21 @@ export function ApplicationSubmissionsList({ callForApplicationId }: { callForAp
             data={submissions}
             loading={loading}
             empty={!loading && submissions.length === 0}
+            caption={`Submissions for ${campaign?.title ?? "this call for applications"}`}
             emptyTitle="No submissions yet"
-            emptyDescription="Applications submitted for this campaign will appear here."
+            emptyDescription="Applications submitted through the public form will appear here."
+            rangeLabel={
+              total > 0
+                ? `Showing ${skip + 1}–${Math.min(skip + TAKE, total)} of ${total.toLocaleString()}`
+                : undefined
+            }
             rowActions={(item) => (
-              <Button variant="ghost" size="sm" onClick={() => handleView(item.id)}>
-                View
-              </Button>
+              <RowAction icon={Eye} label={`Read the application from ${item.applicantName}`} onClick={() => handleView(item.id)} />
             )}
           />
 
           {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-4">
+            <nav aria-label="Submission pages" className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
               <Button
                 variant="secondary"
                 size="sm"
@@ -169,7 +171,7 @@ export function ApplicationSubmissionsList({ callForApplicationId }: { callForAp
                 <ChevronLeft aria-hidden="true" className="size-4" />
                 Previous
               </Button>
-              <p className="text-sm text-stone-600">
+              <p className="text-sm text-stone-600 tabular-nums">
                 Page {currentPage} of {totalPages}
               </p>
               <Button
@@ -181,14 +183,17 @@ export function ApplicationSubmissionsList({ callForApplicationId }: { callForAp
                 Next
                 <ChevronRight aria-hidden="true" className="size-4" />
               </Button>
-            </div>
+            </nav>
           )}
         </>
       )}
 
-      <Modal open={detailOpen} onClose={() => setDetailOpen(false)} title="Submission Details">
+      <Modal open={detailOpen} onClose={() => setDetailOpen(false)} title="Application submission" size="lg">
         {selectedId && (
           <ApplicationSubmissionDetail
+            // One detail pane is reused across rows; remounting per submission
+            // keeps a saved decision from showing against the next applicant.
+            key={selectedId}
             submissionId={selectedId}
             onStatusUpdated={handleStatusUpdated}
             onClose={() => setDetailOpen(false)}

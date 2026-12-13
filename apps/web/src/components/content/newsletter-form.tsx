@@ -47,7 +47,7 @@ export function NewsletterForm() {
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="flex flex-col gap-3 sm:flex-row sm:items-start">
+    <form noValidate aria-busy={status === "loading"} onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="flex flex-col gap-3 sm:flex-row sm:items-start">
       <div className="flex-1">
         <label htmlFor="newsletter-email" className="sr-only">
           Email address
@@ -55,6 +55,7 @@ export function NewsletterForm() {
         <input
           id="newsletter-email"
           type="email"
+          required
           placeholder="Enter your email address"
           aria-invalid={errors.email ? true : undefined}
           aria-describedby={errors.email ? "newsletter-email-error" : undefined}

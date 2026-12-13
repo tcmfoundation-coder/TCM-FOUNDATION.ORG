@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ContentList } from "./content-list";
 import { ArticleForm } from "./article-form";
+import { editorialColumns } from "./editorial-columns";
 import {
   listArticlesAdmin,
   deleteArticle,
@@ -70,7 +71,7 @@ export function ArticlesList() {
   return (
     <ContentList
       title="Articles"
-      description="Create and edit articles"
+      description="Long-form pieces that live under Resources → Articles on the site."
       items={articles}
       loading={loading}
       error={error}
@@ -94,12 +95,15 @@ export function ArticlesList() {
             article={editingArticle}
             onSubmit={handleUpdate}
             onCancel={() => setEditingArticle(null)}
-            submitLabel="Update Article"
+            submitLabel="Save changes"
           />
         ) : null
       }
-      emptyTitle="No articles found"
-      emptyDescription="Create your first article to get started."
+      emptyTitle="No articles yet"
+      emptyDescription="Articles you publish here appear in the resources section of the site."
+      minWidth={860}
+      canView={(article) => article.isPublished}
+      columns={editorialColumns<ArticleAdmin>()}
     />
   );
 }

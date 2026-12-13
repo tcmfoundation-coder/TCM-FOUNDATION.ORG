@@ -63,12 +63,18 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="flex flex-col gap-5">
+    <form
+      noValidate
+      onSubmit={(e) => void handleSubmit(onSubmit)(e)}
+      className="flex flex-col gap-5"
+      aria-busy={status === "loading"}
+    >
       {status === "error" && <Alert variant="error">{errorMessage}</Alert>}
 
       <Input
         label="Current Password"
         type="password"
+        required
         autoComplete="current-password"
         error={errors.currentPassword?.message}
         {...register("currentPassword")}
@@ -76,6 +82,7 @@ export function ChangePasswordForm() {
       <Input
         label="New Password"
         type="password"
+        required
         autoComplete="new-password"
         hint="At least 12 characters."
         error={errors.newPassword?.message}
@@ -84,6 +91,7 @@ export function ChangePasswordForm() {
       <Input
         label="Confirm New Password"
         type="password"
+        required
         autoComplete="new-password"
         error={errors.confirmPassword?.message}
         {...register("confirmPassword")}

@@ -23,7 +23,7 @@ import { ExternalLink } from "../ui/external-link";
  */
 
 const EMPHASIS =
-  "transition duration-300 ease-out group-hover/logo:scale-105 group-hover/logo:saturate-150 group-focus-visible/logo:scale-105 group-focus-visible/logo:saturate-150";
+  "transition duration-(--motion-base) ease-soft group-hover/logo:scale-105 group-hover/logo:saturate-150 group-focus-visible/logo:scale-105 group-focus-visible/logo:saturate-150";
 
 export function PartnerLogo({ partner }: { partner: Partner }) {
   const content = partner.logo ? (
@@ -40,7 +40,7 @@ export function PartnerLogo({ partner }: { partner: Partner }) {
     // No logo uploaded yet — a text treatment of the partner name is the
     // honest stand-in rather than a broken <img>, swapped for the real mark
     // once one is uploaded from the admin.
-    <span className="flex h-16 items-center justify-center border border-stone-200 px-6 text-sm font-medium text-stone-500 transition-colors duration-300 group-hover/logo:border-brand-200 group-hover/logo:text-brand-700 group-focus-visible/logo:border-brand-200 group-focus-visible/logo:text-brand-700">
+    <span className="flex h-16 items-center justify-center border border-stone-200 px-6 text-sm font-medium text-stone-500 transition-colors duration-(--motion-base) ease-soft group-hover/logo:border-brand-200 group-hover/logo:text-brand-700 group-focus-visible/logo:border-brand-200 group-focus-visible/logo:text-brand-700">
       {partner.name}
     </span>
   );

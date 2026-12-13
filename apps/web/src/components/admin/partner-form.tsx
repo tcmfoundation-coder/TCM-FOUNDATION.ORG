@@ -27,7 +27,7 @@ interface PartnerFormProps {
   submitLabel?: string;
 }
 
-export function PartnerForm({ partner, onSubmit, onCancel, submitLabel = "Create Partner" }: PartnerFormProps) {
+export function PartnerForm({ partner, onSubmit, onCancel, submitLabel = "Add Partner" }: PartnerFormProps) {
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [logo, setLogo] = useState<MediaRef | null>(partner?.logo ?? null);
@@ -76,7 +76,7 @@ export function PartnerForm({ partner, onSubmit, onCancel, submitLabel = "Create
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
+    <form noValidate onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       <MediaPicker label="Logo" value={logo} onChange={setLogo} />

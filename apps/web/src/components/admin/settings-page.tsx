@@ -98,6 +98,9 @@ export function SettingsPage() {
 
   useEffect(() => {
     void loadSettings();
+    // Runs once: `loadSettings` closes over nothing reactive, and re-adding it
+    // would refetch on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function loadSettings() {

@@ -3,6 +3,7 @@ import { Layers } from "lucide-react";
 import { listPrograms } from "@/lib/api/programs";
 import { ProgramCard } from "../content/program-card";
 import { EmptyState } from "../ui/empty-state";
+import { RevealGroup } from "../ui/reveal";
 import { buttonStyles } from "../ui/button";
 
 export async function ProgramsPreview() {
@@ -24,11 +25,11 @@ export async function ProgramsPreview() {
         />
       ) : (
         <>
-          <div className="grid gap-6 md:grid-cols-3">
+          <RevealGroup className="grid gap-6 md:grid-cols-3">
             {programs.map((program) => (
               <ProgramCard key={program.id} program={program} />
             ))}
-          </div>
+          </RevealGroup>
           <div className="mt-10">
             <Link href="/programs" className={buttonStyles({ variant: "secondary" })}>
               View All Programs

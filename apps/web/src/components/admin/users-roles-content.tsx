@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, ShieldAlert, ShieldCheck, ShieldOff, ShieldX } from "lucide-react";
+import { Loader2, Plus, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Modal } from "../ui/modal";
 import { EmptyState } from "../ui/empty-state";
+import { ListHeader } from "./list-header";
+import { StatusBadge, roleLabel } from "./status";
 import { assignRole, revokeRole } from "@/lib/api/roles";
 import {
   deactivateStaffUser,
@@ -18,19 +20,6 @@ import { ApiError } from "@/lib/api-client";
 import { CreateStaffUserForm } from "./create-staff-user-form";
 
 const ALL_ROLES: PrivilegedRole[] = ["CONTENT_EDITOR", "ADMINISTRATOR", "SUPER_ADMINISTRATOR"];
-
-const ROLE_LABELS: Record<PrivilegedRole, string> = {
-  CONTENT_EDITOR: "Content Editor",
-  ADMINISTRATOR: "Administrator",
-  SUPER_ADMINISTRATOR: "Super Administrator",
-};
-
-const STATUS_ICON = {
-  ACTIVE: ShieldCheck,
-  PENDING_MFA: ShieldAlert,
-  EXPIRED: ShieldX,
-  REVOKED: ShieldOff,
-} as const;
 
 function assignableRoles(user: StaffUser): PrivilegedRole[] {
   return ALL_ROLES.filter((role) => {
@@ -62,7 +51,7 @@ export function UsersRolesContent({
       await assignRole(userId, role);
       router.refresh();
     } catch {
-      setActionError(`Couldn't assign ${ROLE_LABELS[role]}. Please try again.`);
+      setActionError(`Couldn't assign ${roleLabel(role)}. Please try again.`);
     } finally {
       setPendingAction(null);
     }
@@ -76,7 +65,7 @@ export function UsersRolesContent({
       await revokeRole(userId, role);
       router.refresh();
     } catch {
-      setActionError(`Couldn't revoke ${ROLE_LABELS[role]}. Please try again.`);
+      setActionError(`Couldn't revoke ${roleLabel(role)}. Please try again.`);
     } finally {
       setPendingAction(null);
     }
@@ -120,134 +109,175 @@ export function UsersRolesContent({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-2xl text-sm text-stone-600">
-          {canManage
-            ? "Manage staff accounts and privileged role assignment."
-            : "Staff accounts and their role status (view only)."}
-        </p>
+      <ListHeader
+        description={
+          canManage
+            ? "Manage staff accounts and privileged role assignment. A role stays inactive until its owner finishes two-factor setup."
+            : "Staff accounts and their role status (view only). Ask a Super Administrator to change a role."
+        }
+      >
         {canManage && (
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus aria-hidden="true" className="size-4" />
-            Add Staff Member
+            Add staff member
           </Button>
         )}
-      </div>
+      </ListHeader>
 
-      {actionError && <p className="text-sm text-error">{actionError}</p>}
+      {actionError && (
+        <p role="alert" className="text-sm text-error">
+          {actionError}
+        </p>
+      )}
 
       {initialUsers.length === 0 ? (
         <EmptyState title="No staff accounts yet" description="Staff accounts created here will appear in this list." />
       ) : (
-        <div className="overflow-x-auto rounded-sm border border-stone-200">
+        <div className="overflow-x-auto rounded-sm border border-stone-200 bg-white shadow-card">
           <table className="w-full min-w-[640px] text-left text-sm">
+            <caption className="sr-only">Staff accounts, two-factor status, granted roles and available actions</caption>
             <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase tracking-wide text-stone-500">
               <tr>
-                <th className="px-4 py-3 font-medium">Email</th>
-                <th className="px-4 py-3 font-medium">MFA</th>
-                <th className="px-4 py-3 font-medium">Roles</th>
-                {canManage && <th className="px-4 py-3 font-medium">Actions</th>}
+                <th scope="col" className="px-4 py-3 font-medium">
+                  Email
+                </th>
+                <th scope="col" className="px-4 py-3 font-medium">
+                  2FA
+                </th>
+                <th scope="col" className="px-4 py-3 font-medium">
+                  Roles
+                </th>
+                {canManage && (
+                  <th scope="col" className="px-4 py-3 font-medium">
+                    Actions
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
-              {initialUsers.map((user) => (
-                <tr key={user.id} className={user.deactivatedAt ? "opacity-60" : undefined}>
-                  <td className="px-4 py-3 align-top text-stone-800">
-                    <div className="flex items-center gap-2">
-                      <span>{user.email}</span>
-                      {user.deactivatedAt && <Badge tone="brand">Deactivated</Badge>}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 align-top text-stone-600">{user.mfaEnabled ? "Enabled" : "Not set up"}</td>
-                  <td className="px-4 py-3 align-top">
-                    {user.roles.length === 0 ? (
-                      <span className="text-stone-400">None</span>
-                    ) : (
-                      <div className="flex flex-col gap-1.5">
-                        {user.roles.map((r) => {
-                          const Icon = STATUS_ICON[r.status];
-                          return (
-                            <div key={r.role} className="flex items-center gap-2">
-                              <Icon
-                                aria-hidden="true"
-                                className={`size-3.5 shrink-0 ${
-                                  r.status === "ACTIVE" ? "text-success" : "text-stone-400"
-                                }`}
-                              />
-                              <span className="text-stone-700">{ROLE_LABELS[r.role as PrivilegedRole]}</span>
-                              <Badge tone={r.status === "ACTIVE" ? "neutral" : "brand"}>{r.status}</Badge>
-                              {canManage && (r.status === "ACTIVE" || r.status === "PENDING_MFA") && (
-                                <button
-                                  type="button"
-                                  disabled={
-                                    pendingAction !== null ||
-                                    (user.id === currentUserId && r.role === "SUPER_ADMINISTRATOR")
-                                  }
-                                  title={
-                                    user.id === currentUserId && r.role === "SUPER_ADMINISTRATOR"
-                                      ? "You can't revoke your own Super Administrator role"
-                                      : undefined
-                                  }
-                                  onClick={() => void handleRevoke(user.id, r.role as PrivilegedRole)}
-                                  className="text-xs text-error underline decoration-dotted disabled:cursor-not-allowed disabled:opacity-40"
-                                >
-                                  Revoke
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </td>
-                  {canManage && (
-                    <td className="px-4 py-3 align-top">
-                      <div className="flex flex-wrap gap-2">
-                        {assignableRoles(user).map((role) => (
-                          <button
-                            key={role}
-                            type="button"
-                            disabled={pendingAction !== null || Boolean(user.deactivatedAt)}
-                            onClick={() => void handleAssign(user.id, role)}
-                            className="rounded-sm border border-stone-300 px-2 py-1 text-xs text-stone-700 hover:border-brand-700 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            + {ROLE_LABELS[role]}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="mt-2">
-                        {user.deactivatedAt ? (
-                          <button
-                            type="button"
-                            disabled={pendingAction !== null}
-                            onClick={() => void handleReactivate(user.id)}
-                            className="text-xs text-stone-700 underline decoration-dotted disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            Reactivate
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={pendingAction !== null || user.id === currentUserId}
-                            title={user.id === currentUserId ? "You can't deactivate your own account" : undefined}
-                            onClick={() => setDeactivateTarget(user)}
-                            className="text-xs text-error underline decoration-dotted disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            Deactivate
-                          </button>
-                        )}
+              {initialUsers.map((user) => {
+                const deactivated = Boolean(user.deactivatedAt);
+                return (
+                  <tr key={user.id} className={deactivated ? "bg-stone-50" : undefined}>
+                    <td className="px-4 py-3 align-top text-stone-800">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="break-all font-medium text-stone-900">{user.email}</span>
+                        {user.id === currentUserId && <Badge tone="brand">You</Badge>}
+                        {deactivated && <Badge tone="neutral" dot>Deactivated</Badge>}
                       </div>
                     </td>
-                  )}
-                </tr>
-              ))}
+                    <td className="px-4 py-3 align-top">
+                      <span className="flex items-center gap-1.5 text-stone-600">
+                        {user.mfaEnabled ? (
+                          <ShieldCheck aria-hidden="true" className="size-3.5 shrink-0 text-success" />
+                        ) : (
+                          <ShieldAlert aria-hidden="true" className="size-3.5 shrink-0 text-warning" />
+                        )}
+                        {user.mfaEnabled ? "Enabled" : "Not set up"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 align-top">
+                      {user.roles.length === 0 ? (
+                        <span className="text-stone-500">None</span>
+                      ) : (
+                        <ul className="flex flex-col gap-1.5">
+                          {user.roles.map((r) => {
+                            const selfSuperAdmin = user.id === currentUserId && r.role === "SUPER_ADMINISTRATOR";
+                            const revocable = r.status === "ACTIVE" || r.status === "PENDING_MFA";
+                            return (
+                              <li key={r.role} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                                <span className="text-stone-800">{roleLabel(r.role)}</span>
+                                <StatusBadge status={r.status} />
+                                {canManage && revocable && (
+                                  <Button
+                                    variant="outline-danger"
+                                    size="sm"
+                                    disabled={pendingAction !== null || selfSuperAdmin}
+                                    aria-label={
+                                      selfSuperAdmin
+                                        ? `Revoke ${roleLabel(r.role)} — you can't revoke your own Super Administrator role`
+                                        : `Revoke ${roleLabel(r.role)} from ${user.email}`
+                                    }
+                                    onClick={() => void handleRevoke(user.id, r.role as PrivilegedRole)}
+                                  >
+                                    {pendingAction === `${user.id}:${r.role}:revoke` && (
+                                      <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                                    )}
+                                    Revoke
+                                  </Button>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </td>
+                    {canManage && (
+                      <td className="px-4 py-3 align-top">
+                        <div className="flex flex-col gap-3">
+                          {assignableRoles(user).length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {assignableRoles(user).map((role) => (
+                                <Button
+                                  key={role}
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={pendingAction !== null || deactivated}
+                                  aria-label={`Grant ${roleLabel(role)} to ${user.email}`}
+                                  onClick={() => void handleAssign(user.id, role)}
+                                >
+                                  {pendingAction === `${user.id}:${role}:assign` ? (
+                                    <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                                  ) : (
+                                    <Plus aria-hidden="true" className="size-3.5" />
+                                  )}
+                                  {roleLabel(role)}
+                                </Button>
+                              ))}
+                            </div>
+                          )}
+                          {deactivated ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              className="w-fit"
+                              disabled={pendingAction !== null}
+                              onClick={() => void handleReactivate(user.id)}
+                            >
+                              {pendingAction === `${user.id}:reactivate` && (
+                                <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                              )}
+                              Reactivate account
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline-danger"
+                              size="sm"
+                              className="w-fit"
+                              disabled={pendingAction !== null || user.id === currentUserId}
+                              aria-label={
+                                user.id === currentUserId
+                                  ? "Deactivate account — you can't deactivate your own account"
+                                  : `Deactivate ${user.email}`
+                              }
+                              onClick={() => setDeactivateTarget(user)}
+                            >
+                              Deactivate account
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
 
       {canManage && (
-        <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add Staff Member">
+        <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Add staff member">
           <CreateStaffUserForm
             onCreated={() => {
               setCreateOpen(false);
@@ -260,11 +290,12 @@ export function UsersRolesContent({
       {canManage && (
         <Modal open={deactivateTarget !== null} onClose={() => setDeactivateTarget(null)} title="Deactivate account">
           <div className="flex flex-col gap-4">
-            <p className="text-sm text-stone-700">
+            <p className="text-sm leading-relaxed text-stone-700">
               {deactivateTarget && (
                 <>
-                  <strong>{deactivateTarget.email}</strong> will immediately lose access — their current session
-                  ends and they can&apos;t sign back in until an administrator reactivates the account.
+                  <strong className="font-medium text-stone-900 break-all">{deactivateTarget.email}</strong> will
+                  immediately lose access — their current session ends and they can&apos;t sign back in until an
+                  administrator reactivates the account.
                 </>
               )}
             </p>
@@ -272,17 +303,17 @@ export function UsersRolesContent({
               <Button type="button" variant="secondary" onClick={() => setDeactivateTarget(null)}>
                 Cancel
               </Button>
-              <button
+              <Button
                 type="button"
+                variant="danger"
                 disabled={pendingAction !== null}
                 onClick={() => void confirmDeactivate()}
-                className="inline-flex items-center justify-center gap-2 rounded-sm bg-error px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-error/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error disabled:pointer-events-none disabled:opacity-50"
               >
                 {pendingAction === `${deactivateTarget?.id}:deactivate` && (
                   <Loader2 aria-hidden="true" className="size-4 animate-spin" />
                 )}
                 Deactivate
-              </button>
+              </Button>
             </div>
           </div>
         </Modal>

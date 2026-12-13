@@ -58,7 +58,7 @@ export function OpportunitiesList() {
   }
 
   function handleView(opportunity: Opportunity) {
-    window.open(opportunity.externalApplyUrl, "_blank");
+    window.open(opportunity.externalApplyUrl, "_blank", "noopener,noreferrer");
   }
 
   async function handlePublish(opportunity: Opportunity, publish: boolean) {
@@ -94,7 +94,7 @@ export function OpportunitiesList() {
             opportunity={editingOpportunity}
             onSubmit={handleUpdate}
             onCancel={() => setEditingOpportunity(null)}
-            submitLabel="Update Opportunity"
+            submitLabel="Save changes"
           />
         ) : null
       }

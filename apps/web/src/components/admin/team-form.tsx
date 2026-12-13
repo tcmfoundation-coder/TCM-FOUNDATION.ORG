@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { Input } from "../ui/input";
+import { Select } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { Button } from "../ui/button";
 import { Alert } from "../ui/alert";
@@ -23,6 +24,12 @@ const teamMemberSchema = z.object({
 
 type FormData = z.infer<typeof teamMemberSchema>;
 
+const KIND_OPTIONS = [
+  { value: "TEAM", label: "Team" },
+  { value: "BOARD", label: "Board" },
+  { value: "ADVISORY", label: "Advisory" },
+];
+
 interface TeamFormProps {
   member?: TeamMemberAdmin;
   onSubmit: (data: TeamMemberWriteInput) => Promise<void>;
@@ -30,8 +37,8 @@ interface TeamFormProps {
   submitLabel?: string;
 }
 
-export function TeamForm({ member, onSubmit, onCancel, submitLabel = "Create Member" }: TeamFormProps) {
-  const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
+export function TeamForm({ member, onSubmit, onCancel, submitLabel = "Add Team Member" }: TeamFormProps) {
+  const [status, setStatus] = useState<"idle" | "loading">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [photo, setPhoto] = useState<MediaRef | null>(member?.photo ?? null);
 
@@ -62,40 +69,35 @@ export function TeamForm({ member, onSubmit, onCancel, submitLabel = "Create Mem
     try {
       await onSubmit({ ...data, photoId: photo?.id ?? null });
     } catch (error) {
-      setStatus("error");
-      if (error instanceof ApiError) {
-        setErrorMessage(error.message);
-      } else {
-        setErrorMessage("An unexpected error occurred");
-      }
+      setErrorMessage(
+        error instanceof ApiError ? error.message : "An unexpected error occurred",
+      );
     } finally {
-      if (status !== "error") {
-        setStatus("idle");
-      }
+      // Always back to idle: a failed save must leave the form editable so the
+      // writer can fix the cause and retry, with the Alert above as the record.
+      setStatus("idle");
     }
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
+    <form
+      noValidate
+      onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)}
+      className="flex flex-col gap-5"
+    >
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
-      <div>
-        <label className="mb-1 block text-sm font-medium text-stone-700">Kind</label>
-        <select
-          {...register("kind")}
-          className="w-full rounded-md border border-stone-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-        >
-          <option value="TEAM">Team</option>
-          <option value="BOARD">Board</option>
-          <option value="ADVISORY">Advisory</option>
-        </select>
-        {errors.kind && <p className="mt-1 text-xs text-error">{errors.kind.message}</p>}
-      </div>
+      <Select
+        label="Kind"
+        error={errors.kind?.message}
+        options={KIND_OPTIONS}
+        {...register("kind")}
+      />
 
       <MediaPicker label="Photo" value={photo} onChange={setPhoto} />
 
-      <Input label="Name" error={errors.name?.message} {...register("name")} />
-      <Input label="Title" error={errors.title?.message} {...register("title")} />
+      <Input label="Name" required error={errors.name?.message} {...register("name")} />
+      <Input label="Title" required error={errors.title?.message} {...register("title")} />
       <Textarea label="Bio" error={errors.bio?.message} {...register("bio")} rows={4} hint="Brief biography" />
 
       <div className="flex justify-end gap-3 pt-4">

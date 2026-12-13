@@ -56,26 +56,17 @@ export function FaqList() {
     setEditingFaq(faq);
   }
 
-  function handleView(faq: FaqEntryAdmin) {
-    // FAQs don't have public pages yet
-  }
-
-  async function handlePublish(faq: FaqEntryAdmin, publish: boolean) {
-    // FAQs don't have publish state
-  }
-
   return (
     <ContentList
-      title="FAQ"
-      description="Manage frequently asked questions"
+      title="FAQs"
+      singular="FAQ"
+      description="The questions shown in the FAQ accordion on the public site."
       items={faqs}
       loading={loading}
       error={error}
       onLoad={loadFaqs}
       onEdit={handleEdit}
-      onView={handleView}
       onDelete={handleDelete}
-      onPublish={handlePublish}
       createForm={(close) => (
         <FaqForm
           onSubmit={async (data) => {
@@ -91,13 +82,12 @@ export function FaqList() {
             faq={editingFaq}
             onSubmit={handleUpdate}
             onCancel={() => setEditingFaq(null)}
-            submitLabel="Update FAQ"
+            submitLabel="Save changes"
           />
         ) : null
       }
-      emptyTitle="No FAQs found"
-      emptyDescription="Add your first FAQ to get started."
-      showPublishToggle={false}
+      emptyTitle="No FAQs yet"
+      emptyDescription="Add a question and it appears in the FAQ list on the public site."
       columns={[
         {
           key: "question",

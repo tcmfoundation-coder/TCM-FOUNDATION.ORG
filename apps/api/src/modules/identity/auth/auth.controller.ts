@@ -8,6 +8,7 @@ import {
   Query,
   Req,
   Res,
+  UseFilters,
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -23,6 +24,7 @@ import { MfaPendingGuard } from './guards/mfa-pending.guard';
 import { GoogleOAuthGuard } from './guards/google-oauth.guard';
 import { GoogleOAuthCallbackGuard } from './guards/google-oauth-callback.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { GoogleCallbackRedirectFilter } from './filters/google-callback-redirect.filter';
 import { GoogleUser } from './decorators/google-user.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import type { GoogleProfile } from './strategies/google.strategy';
@@ -159,6 +161,7 @@ export class AuthController {
 
   @Get('google/callback')
   @UseGuards(GoogleOAuthCallbackGuard)
+  @UseFilters(GoogleCallbackRedirectFilter)
   async googleCallback(
     @GoogleUser() profile: GoogleProfile,
     @Req() req: Request,

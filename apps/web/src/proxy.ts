@@ -14,7 +14,16 @@ const API_ORIGIN = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:400
 // Admin routes reachable with no session at all — a visitor here IS the auth
 // flow (or completing it), not a lapsed mid-session request, so this proxy
 // must never attempt a refresh (or let a stale cookie confuse the flow).
-const ADMIN_PUBLIC_PATHS = ["/admin/login", "/admin/forgot-password", "/admin/reset-password", "/admin/mfa-verify"];
+const ADMIN_PUBLIC_PATHS = [
+  "/admin/login",
+  "/admin/forgot-password",
+  "/admin/reset-password",
+  "/admin/mfa-verify",
+  // Reached straight from an email link, typically by someone who has never
+  // had a cookie in this browser: the token is the credential, so a refresh
+  // attempt here is pointless and a leftover stale cookie must not interfere.
+  "/admin/verify-email",
+];
 
 // Applies a batch of raw Set-Cookie strings (as returned verbatim by the API)
 // on top of an existing Cookie request header, so the Server Component render

@@ -56,26 +56,16 @@ export function TeamList() {
     setEditingMember(member);
   }
 
-  function handleView(member: TeamMemberAdmin) {
-    // Team members don't have public pages yet
-  }
-
-  async function handlePublish(member: TeamMemberAdmin, publish: boolean) {
-    // Team members don't have publish state
-  }
-
   return (
     <ContentList
       title="Team Members"
-      description="Manage team, board, and advisory members"
+      description="The people listed on the About page."
       items={members}
       loading={loading}
       error={error}
       onLoad={loadMembers}
       onEdit={handleEdit}
-      onView={handleView}
       onDelete={handleDelete}
-      onPublish={handlePublish}
       createForm={(close) => (
         <TeamForm
           onSubmit={async (data) => {
@@ -91,13 +81,12 @@ export function TeamList() {
             member={editingMember}
             onSubmit={handleUpdate}
             onCancel={() => setEditingMember(null)}
-            submitLabel="Update Member"
+            submitLabel="Save changes"
           />
         ) : null
       }
-      emptyTitle="No team members found"
-      emptyDescription="Add your first team member to get started."
-      showPublishToggle={false}
+      emptyTitle="No team members yet"
+      emptyDescription="Add a person and they appear in the team section once saved."
       columns={[
         {
           key: "name",

@@ -30,7 +30,7 @@ interface ArticleFormProps {
   submitLabel?: string;
 }
 
-export function ArticleForm({ article, onSubmit, onCancel, submitLabel = "Create Article" }: ArticleFormProps) {
+export function ArticleForm({ article, onSubmit, onCancel, submitLabel = "Add Article" }: ArticleFormProps) {
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [coverImage, setCoverImage] = useState<MediaRef | null>(article?.coverImage ?? null);
@@ -76,7 +76,7 @@ export function ArticleForm({ article, onSubmit, onCancel, submitLabel = "Create
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
+    <form noValidate onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       <MediaPicker label="Featured Image" value={coverImage} onChange={setCoverImage} />

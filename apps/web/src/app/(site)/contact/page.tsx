@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ContactForm } from "@/components/content/contact-form";
 import { FaqExplorer } from "@/components/content/faq-explorer";
 import { listFaq } from "@/lib/api/faq";
@@ -26,9 +27,9 @@ export default async function ContactPage() {
             <p className="text-stone-600">
               Have a general question for TCM Foundation? Send us a message below. Looking to book a consultation
               or request support instead? Visit{" "}
-              <a href="/support-lab" className="text-brand-700 hover:text-brand-800">
+              <Link href="/support-lab" className="text-brand-700 hover:text-brand-800">
                 TCM Support Lab
-              </a>{" "}
+              </Link>{" "}
               — a separate workflow from general inquiries.
             </p>
             {(settings.contactEmail || settings.contactPhone) && (

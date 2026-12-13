@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarClock } from "lucide-react";
 import { listOpenCallsForApplications } from "@/lib/api/call-for-applications";
 import { Badge } from "../ui/badge";
+import { RevealGroup } from "../ui/reveal";
 
 // The homepage shows at most this many; the section links to the full listing
 // whenever there is more than one open campaign, so nothing is hidden.
@@ -42,14 +43,14 @@ export async function CallForApplicationsPreview() {
           </h2>
         </div>
 
-        <ul className="grid list-none gap-6 p-0 md:grid-cols-3">
+        <RevealGroup as="ul" className="grid list-none gap-6 p-0 md:grid-cols-3">
           {shown.map((campaign) => (
             <li key={campaign.id} className="flex">
               {/* One link per card: the whole card is the target, so each card
                   is a single tab stop with the title in its accessible name. */}
               <Link
                 href={`/call-for-applications/${campaign.slug}`}
-                className="group flex w-full flex-col gap-3 rounded-sm border border-stone-200 bg-white p-6 transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+                className="group flex w-full flex-col gap-3 rounded-sm border border-stone-200 bg-white p-6 transition-shadow hover:shadow-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
               >
                 {campaign.programType && (
                   <span className="w-fit">
@@ -85,13 +86,13 @@ export async function CallForApplicationsPreview() {
                   Apply Now
                   <ArrowRight
                     aria-hidden="true"
-                    className="size-4 transition-transform duration-300 group-hover:translate-x-1"
+                    className="size-4 transition-transform duration-(--motion-base) ease-soft group-hover:translate-x-1"
                   />
                 </span>
               </Link>
             </li>
           ))}
-        </ul>
+        </RevealGroup>
 
         {hasMore && (
           <div className="mt-10">
@@ -102,7 +103,7 @@ export async function CallForApplicationsPreview() {
               View All Applications
               <ArrowRight
                 aria-hidden="true"
-                className="size-4 transition-transform duration-300 group-hover:translate-x-1"
+                className="size-4 transition-transform duration-(--motion-base) ease-soft group-hover:translate-x-1"
               />
             </Link>
           </div>

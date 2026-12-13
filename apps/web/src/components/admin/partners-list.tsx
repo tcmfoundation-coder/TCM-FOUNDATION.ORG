@@ -58,18 +58,17 @@ export function PartnersList() {
 
   function handleView(partner: PartnerAdmin) {
     if (partner.websiteUrl) {
-      window.open(partner.websiteUrl, "_blank");
+      // noopener keeps the external site from reaching back into the admin tab.
+      window.open(partner.websiteUrl, "_blank", "noopener,noreferrer");
     }
-  }
-
-  async function handlePublish(partner: PartnerAdmin, publish: boolean) {
-    // Partners don't have publish state
   }
 
   return (
     <ContentList
       title="Partners"
-      description="Manage partner organizations"
+      description="Organisations TCM Foundation works alongside. Partners have no public page of their own — the logo and link appear wherever they are featured."
+      singular="Partner"
+      canView={(partner) => Boolean(partner.websiteUrl)}
       items={partners}
       loading={loading}
       error={error}
@@ -77,7 +76,6 @@ export function PartnersList() {
       onEdit={handleEdit}
       onView={handleView}
       onDelete={handleDelete}
-      onPublish={handlePublish}
       createForm={(close) => (
         <PartnerForm
           onSubmit={async (data) => {
@@ -93,7 +91,7 @@ export function PartnersList() {
             partner={editingPartner}
             onSubmit={handleUpdate}
             onCancel={() => setEditingPartner(null)}
-            submitLabel="Update Partner"
+            submitLabel="Save changes"
           />
         ) : null
       }

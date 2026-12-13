@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ContentList } from "./content-list";
 import { BlogForm } from "./blog-form";
+import { editorialColumns } from "./editorial-columns";
 import {
   listBlogPostsAdmin,
   deleteBlogPost,
@@ -70,7 +71,7 @@ export function BlogList() {
   return (
     <ContentList
       title="Blog Posts"
-      description="Create and edit blog posts"
+      description="Write and publish posts for the TCM Foundation blog."
       items={posts}
       loading={loading}
       error={error}
@@ -94,12 +95,15 @@ export function BlogList() {
             post={editingPost}
             onSubmit={handleUpdate}
             onCancel={() => setEditingPost(null)}
-            submitLabel="Update Post"
+            submitLabel="Save changes"
           />
         ) : null
       }
-      emptyTitle="No blog posts found"
-      emptyDescription="Create your first blog post to get started."
+      emptyTitle="No blog posts yet"
+      emptyDescription="Posts you publish here appear under Resources → Blog on the site."
+      minWidth={860}
+      canView={(post) => post.isPublished}
+      columns={editorialColumns<BlogPostAdmin>()}
     />
   );
 }

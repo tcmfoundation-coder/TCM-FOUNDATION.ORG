@@ -29,6 +29,7 @@ export default async function SpotlightsIndexPage() {
         <div className="grid gap-6 md:grid-cols-3">
           {spotlights.map((spotlight) => (
             <ResourceCard
+              headingLevel={2}
               key={spotlight.id}
               href={`/resources/spotlights/${spotlight.slug}`}
               title={spotlight.title}

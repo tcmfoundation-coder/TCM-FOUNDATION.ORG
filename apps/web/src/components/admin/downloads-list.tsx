@@ -59,7 +59,7 @@ export function DownloadsList() {
 
   function handleView(download: DownloadAdmin) {
     if (download.file) {
-      window.open(download.file.secureUrl, "_blank");
+      window.open(download.file.secureUrl, "_blank", "noopener,noreferrer");
     }
   }
 
@@ -69,8 +69,10 @@ export function DownloadsList() {
 
   return (
     <ContentList
-      title="Downloadable Resources"
-      description="Manage files available for download on the public site"
+      title="Downloads"
+      singular="Download"
+      description="Files visitors can open from the resources section of the site."
+      canView={(download) => Boolean(download.file)}
       items={downloads}
       loading={loading}
       error={error}
@@ -94,12 +96,12 @@ export function DownloadsList() {
             download={editingDownload}
             onSubmit={handleUpdate}
             onCancel={() => setEditingDownload(null)}
-            submitLabel="Update Resource"
+            submitLabel="Save changes"
           />
         ) : null
       }
-      emptyTitle="No downloadable resources found"
-      emptyDescription="Create your first downloadable resource to get started."
+      emptyTitle="No downloads yet"
+      emptyDescription="Add a file and it appears under Resources → Downloads on the public site."
       columns={[
         {
           key: "title",

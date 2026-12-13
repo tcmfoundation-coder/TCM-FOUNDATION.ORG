@@ -56,26 +56,16 @@ export function ImpactStatsList() {
     setEditingStat(stat);
   }
 
-  function handleView(stat: ImpactStatAdmin) {
-    // Impact stats don't have public pages
-  }
-
-  async function handlePublish(stat: ImpactStatAdmin, publish: boolean) {
-    // Impact stats don't have publish state
-  }
-
   return (
     <ContentList
       title="Impact Stats"
-      description="Manage impact statistics"
+      description="The numbers shown in the impact section on the home page."
       items={stats}
       loading={loading}
       error={error}
       onLoad={loadStats}
       onEdit={handleEdit}
-      onView={handleView}
       onDelete={handleDelete}
-      onPublish={handlePublish}
       createForm={(close) => (
         <ImpactStatForm
           onSubmit={async (data) => {
@@ -91,13 +81,12 @@ export function ImpactStatsList() {
             stat={editingStat}
             onSubmit={handleUpdate}
             onCancel={() => setEditingStat(null)}
-            submitLabel="Update Stat"
+            submitLabel="Save changes"
           />
         ) : null
       }
-      emptyTitle="No impact stats found"
-      emptyDescription="Add your first impact stat to get started."
-      showPublishToggle={false}
+      emptyTitle="No impact stats yet"
+      emptyDescription="Add a figure and it appears on the home page as soon as it is saved."
       columns={[
         {
           key: "label",

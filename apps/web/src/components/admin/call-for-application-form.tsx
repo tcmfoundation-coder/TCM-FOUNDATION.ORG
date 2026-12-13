@@ -50,7 +50,7 @@ export function CallForApplicationForm({
   campaign,
   onSubmit,
   onCancel,
-  submitLabel = "Create Campaign",
+  submitLabel = "Add Campaign",
 }: CallForApplicationFormProps) {
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -110,7 +110,7 @@ export function CallForApplicationForm({
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
+    <form noValidate onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       <Input label="Slug" error={errors.slug?.message} {...register("slug")} hint="URL-friendly identifier (e.g., 2026-mentorship-cohort)" />

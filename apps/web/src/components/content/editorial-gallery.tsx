@@ -129,7 +129,7 @@ export function EditorialGallery({ items }: { items: GalleryItem[] }) {
             <li
               key={item.id}
               style={{ order: position }}
-              className={`shrink-0 transition-[width] duration-500 ease-out ${widthClass(position)}`}
+              className={`shrink-0 transition-[width] duration-(--motion-base) ease-out ${widthClass(position)}`}
             >
               <button
                 type="button"
@@ -214,7 +214,7 @@ function ArrowButton({
       type="button"
       onClick={onClick}
       aria-label={`${direction === "previous" ? "Previous" : "Next"} image`}
-      className="flex size-10 items-center justify-center rounded-lg bg-brand-50 text-brand-700 transition-colors hover:bg-brand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+      className="flex size-10 items-center justify-center rounded-sm bg-brand-50 text-brand-700 transition-colors hover:bg-brand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
     >
       <Icon aria-hidden="true" className="size-4" />
     </button>

@@ -33,7 +33,7 @@ export default async function ProgramsPage() {
       ) : (
         <div className="grid gap-6 md:grid-cols-3">
           {programs.map((program) => (
-            <ProgramCard key={program.id} program={program} />
+            <ProgramCard key={program.id} program={program} headingLevel={2} />
           ))}
         </div>
       )}

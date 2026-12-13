@@ -43,7 +43,7 @@ export default async function CallForApplicationsPage() {
             <Link
               key={campaign.id}
               href={`/call-for-applications/${campaign.slug}`}
-              className="group flex flex-col gap-3 rounded-sm border border-stone-200 bg-white p-6 transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+              className="group flex flex-col gap-3 rounded-sm border border-stone-200 bg-white p-6 transition-shadow hover:shadow-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
             >
               {campaign.programType && <Badge tone="brand">{campaign.programType}</Badge>}
               <h2 className="font-display text-xl font-medium text-stone-900">{campaign.title}</h2>

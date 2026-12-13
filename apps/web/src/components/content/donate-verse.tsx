@@ -18,7 +18,7 @@
  */
 export function DonateVerse() {
   return (
-    <figure className="m-0 flex flex-col gap-7 rounded-2xl bg-brand-50 px-6 py-9 md:px-10 md:py-12">
+    <figure className="m-0 flex flex-col gap-7 rounded-sm bg-brand-50 px-6 py-9 md:px-10 md:py-12">
       <blockquote className="m-0 flex flex-col gap-7">
         <p
           lang="ar"

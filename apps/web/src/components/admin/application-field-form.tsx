@@ -110,7 +110,7 @@ export function ApplicationFieldForm({ field, onSubmit, onCancel, submitLabel = 
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
+    <form noValidate onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       <Input label="Label" error={errors.label?.message} {...register("label")} hint="The question shown to applicants" />

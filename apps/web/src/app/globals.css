@@ -25,7 +25,6 @@
 
   --color-brand-primary: var(--color-brand-500);
   --color-brand-primary-foreground: #ffffff;
-  --color-brand-secondary: #4b4b4b;
 
   /* Deep-plum surface for the footer and other dark, high-contrast
      sections the brief calls for ("Dark plum/deep purple for important
@@ -33,10 +32,48 @@
   --color-plum: var(--color-brand-950);
   --color-plum-foreground: #ffffff;
 
-  /* Semantic colors — each ≥4.5:1 against white (AA for normal text). */
+  /* Semantic colors — each ≥4.5:1 against white (AA for normal text). The two
+     darker error steps are the hover and press shades of `variant="danger"`; they
+     belong here rather than in a component-level hex so red means one thing,
+     stated in one place. */
   --color-success: #15803d;
   --color-warning: #a16207;
   --color-error: #b91c1c;
+  --color-error-700: #991818;
+  --color-error-800: #8a1414;
+
+  /* Elevation scale. Three levels, no more: a resting surface (`card` — cards,
+     table containers, anything that sits in the page flow), a raised one
+     (`raised` — menus, popovers, sticky bars, the skip-link chip, the login
+     panel, and the hover state of clickable cards), and an overlay one
+     (`overlay` — dialogs, the mobile admin drawer, toasts: anything that
+     floats above the page with a backdrop or dismiss action). Everything
+     previously in the app picked ad-hoc shadow-lg / shadow-xl values per
+     component, which is why dialogs and dropdowns read as belonging to
+     different products. @theme makes these available as
+     `shadow-card` / `shadow-raised` / `shadow-overlay`; no component should
+     use a raw Tailwind shadow utility. */
+  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.05);
+  --shadow-raised: 0 2px 4px -1px rgb(28 25 23 / 0.07), 0 1px 2px -1px rgb(28 25 23 / 0.05);
+  --shadow-overlay: 0 12px 32px -8px rgb(46 18 49 / 0.22), 0 2px 8px -2px rgb(46 18 49 / 0.12);
+
+  /* Motion scale. One duration per class of change so the interface has a single
+     rhythm: `fast` for a control reacting under the pointer, `base` for a surface
+     appearing or a state flipping, `slow` only for a scroll reveal, which is the
+     largest thing that moves. The curves are asymmetric on purpose — entering
+     elements decelerate (ease-out), so the extra stop in --ease-soft is the one
+     used almost everywhere. */
+  --motion-fast: 140ms;
+  --motion-base: 200ms;
+  --motion-slow: 340ms;
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-enter: cubic-bezier(0.16, 0.84, 0.44, 1);
+
+  /* How far a revealed section travels. 14px is deliberately small: the point is
+     that the block arrives with the scroll rather than dropping into place, and at
+     40px the same content reads as a gimmick and hides the line you were about to
+     read for noticeably longer. */
+  --reveal-distance: 14px;
 }
 
 @theme inline {
@@ -56,7 +93,6 @@
   --color-brand-950: var(--color-brand-950);
   --color-brand-primary: var(--color-brand-primary);
   --color-brand-primary-foreground: var(--color-brand-primary-foreground);
-  --color-brand-secondary: var(--color-brand-secondary);
 
   --color-plum: var(--color-plum);
   --color-plum-foreground: var(--color-plum-foreground);
@@ -64,6 +100,24 @@
   --color-success: var(--color-success);
   --color-warning: var(--color-warning);
   --color-error: var(--color-error);
+  --color-error-700: var(--color-error-700);
+  --color-error-800: var(--color-error-800);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-overlay: var(--shadow-overlay);
+
+  /* Available as `ease-soft` / `ease-enter` utilities so a component that needs a
+     curve in a class string uses the same one the custom CSS below uses. */
+  --ease-soft: var(--ease-soft);
+  --ease-enter: var(--ease-enter);
+
+  /* Also retimes the bare `transition`/`transition-colors` utilities, which
+     otherwise take Tailwind's stock 150ms — a duration that belongs to no class of
+     change in the scale. A component that never names a duration now moves at
+     --motion-fast by default, which is what the scale says a control reacting under
+     the pointer costs. */
+  --default-transition-duration: var(--motion-fast);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
@@ -104,6 +158,18 @@ body {
   }
 }
 
+/* Focus is the one state no control may lack. Every component carries its own
+   `focus-visible:outline-*` utilities; this is the floor beneath them, written
+   with :where() so it contributes zero specificity and any utility on the element
+   still wins. Without it a link that forgot a ring fell back to the UA's 1px
+   `auto`, which browser testing showed against the brand mark in the header.
+   `currentColor` rather than the brand purple because the same rule has to be
+   visible on white and on the plum footer, where brand-700 would disappear. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 /* Respected by every animated component (StatCounter, reveals, hovers) —
    see docs/design-system.md "Motion" section. */
 @media (prefers-reduced-motion: reduce) {
@@ -115,4 +181,377 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/*
+ * ---------------------------------------------------------------------------
+ * Interaction and motion layers
+ *
+ * These live in CSS rather than in per-component class strings because the
+ * behaviour they implement has to hold everywhere at once: an element that
+ * reveals on scroll must be readable before JavaScript runs, a frosted bar must
+ * stay legible where backdrop filtering is unsupported, and every duration must
+ * collapse under prefers-reduced-motion. Rules marked "armed" below are applied
+ * by a client component in a layout effect, never by the server render, so the
+ * HTML a no-JS or slow-script visitor receives is already the final content.
+ * ---------------------------------------------------------------------------
+ */
+
+/* In-page anchors (`/get-involved#donate`, the skip link) land below the sticky
+   header instead of under it. One declaration covers every anchor target. */
+html {
+  scroll-padding-top: 5.5rem;
+}
+
+/* Scroll reveal. `data-reveal` marks a single block; `data-reveal-group` fades
+   its children in one after the other so a grid of cards does not need a wrapper
+   element per card — the grid items are the animated boxes.
+   The rules are keyed to the *state* attribute rather than to its mere presence so
+   that the stagger delay cannot outlive the reveal. `transition-delay` is a longhand
+   with no property restriction, so a delay declared on every group child would also
+   have delayed that card's own hover lift by up to 225ms, permanently. */
+[data-reveal="pending"],
+[data-reveal-group="pending"] > * {
+  opacity: 0;
+  transform: translate3d(0, var(--reveal-distance), 0);
+}
+
+[data-reveal="shown"],
+[data-reveal-group="shown"] > * {
+  transition:
+    opacity var(--motion-slow) var(--ease-enter),
+    transform var(--motion-slow) var(--ease-enter);
+}
+
+/* Stagger, capped at six steps: past that the tail of a long grid arrives
+   together rather than drip-feeding for a second and a half. */
+[data-reveal-group="shown"] > :nth-child(2) { transition-delay: 45ms; }
+[data-reveal-group="shown"] > :nth-child(3) { transition-delay: 90ms; }
+[data-reveal-group="shown"] > :nth-child(4) { transition-delay: 135ms; }
+[data-reveal-group="shown"] > :nth-child(5) { transition-delay: 180ms; }
+[data-reveal-group="shown"] > :nth-child(6) { transition-delay: 225ms; }
+[data-reveal-group="shown"] > :nth-child(n + 7) { transition-delay: 225ms; }
+
+/* The CSS half of reduced motion. The hooks also refuse to arm at all, but a
+   preference change mid-session, or a component that forgot to check, must never
+   be able to leave content at opacity 0. */
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal="pending"],
+  [data-reveal-group="pending"] > * {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Sticky public header. The bar is out of flow inside a wrapper that keeps a
+   constant height, which is the only way to shrink it without moving the page: an
+   in-flow sticky element's height is layout, so animating its padding shifts every
+   block below it by that many pixels at the moment of the change. Here the bar
+   simply stops covering them. */
+.tcm-header-shell {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 4.5rem;
+  /* The band the bar vacates must not swallow clicks on the content underneath
+     it; the bar itself re-enables pointer events. */
+  pointer-events: none;
+}
+
+.tcm-header-bar {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  background-color: rgb(255 255 255 / 0.92);
+  border-bottom: 1px solid transparent;
+  transition:
+    height var(--motion-base) var(--ease-soft),
+    background-color var(--motion-base) var(--ease-soft),
+    border-color var(--motion-base) var(--ease-soft),
+    box-shadow var(--motion-base) var(--ease-soft);
+}
+
+.tcm-header-bar[data-scrolled] {
+  height: 3.5rem;
+  background-color: rgb(255 255 255 / 0.85);
+  border-bottom-color: rgb(214 211 209 / 0.85);
+  box-shadow: var(--shadow-raised);
+  /* Prefixed first, unprefixed last. Lightning CSS collapses a vendor-prefixed
+     pair to the *later* declaration, so the reverse order shipped only
+     `-webkit-backdrop-filter`, which Chromium ignores: the bar went translucent
+     with no blur — the exact failure the @supports fallback below exists to
+     prevent, and it was only visible by reading the delivered CSS in a browser. */
+  -webkit-backdrop-filter: blur(12px) saturate(1.1);
+  backdrop-filter: blur(12px) saturate(1.1);
+}
+
+/* Without a blur to separate the bar from the page, translucency would put the
+   heading you are scrolling past directly behind the nav labels. Solid instead. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tcm-header-bar[data-scrolled] {
+    background-color: #ffffff;
+  }
+}
+
+/* The brand mark is an SVG, so it scales without softening; the nav row stays at
+   1:1 because scaled text renders blurry. */
+.tcm-header-logo {
+  transition: transform var(--motion-base) var(--ease-soft);
+}
+
+.tcm-header-bar[data-scrolled] .tcm-header-logo {
+  transform: scale(0.94);
+  transform-origin: left center;
+}
+
+@media (max-width: 48rem) {
+  .tcm-header-shell {
+    height: 4rem;
+  }
+  .tcm-header-bar {
+    height: 4rem;
+  }
+  /* Phones start 0.5rem shorter, so the shrink is proportionally smaller rather
+     than absent: a bar that never changed height on mobile would make the whole
+     motion a desktop-only behaviour. */
+  .tcm-header-bar[data-scrolled] {
+    height: 3.25rem;
+  }
+}
+
+/* The workspace header cannot frost: it is a flex sibling of the content region, so
+   nothing ever scrolls behind it and a translucent background would show the page
+   frame, not content. What it can do is separate itself once content moves under the
+   boundary — the same "add a shadow to divide it from what is underneath" the public
+   bar gets, expressed against a bar that is already fixed in place. */
+.tcm-workspace-header {
+  transition: box-shadow var(--motion-base) var(--ease-soft), border-color var(--motion-base) var(--ease-soft);
+}
+
+.tcm-workspace-header[data-scrolled] {
+  box-shadow: var(--shadow-raised);
+}
+
+/* Menu entrance. transform + opacity only, anchored to the trigger so the panel
+   reads as having come from the control that opened it. */
+@keyframes tcm-pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tcm-pop-in {
+  animation: tcm-pop-in var(--motion-fast) var(--ease-enter);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tcm-pop-in {
+    animation: none;
+  }
+}
+
+/* Toasts rise from the edge they belong to and are interruptible: hovering keeps
+   a message up rather than dismissing mid-read. */
+@keyframes tcm-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tcm-toast {
+  animation: tcm-toast-in var(--motion-base) var(--ease-enter);
+}
+
+/* Skeletons. A single soft sweep reads as "working"; the old animate-pulse made
+   every table and card on the site throb, which is the aggressive pulsing this
+   brief rules out. The gradient travels on transform, so no layout is touched. */
+.tcm-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-stone-200);
+}
+
+.tcm-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0) 0%,
+    rgb(255 255 255 / 0.55) 45%,
+    rgb(255 255 255 / 0.7) 55%,
+    rgb(255 255 255 / 0) 100%
+  );
+  animation: tcm-shimmer 1.5s linear infinite;
+}
+
+@keyframes tcm-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tcm-skeleton::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Back to top. Sits clear of the cookie banner, which is full-width and fixed to
+   the same edge; the offset is CSS so the control does not need to know that
+   component exists. */
+.tcm-back-to-top {
+  position: fixed;
+  z-index: 60;
+  right: 1.25rem;
+  bottom: 1.5rem;
+  transition:
+    opacity var(--motion-base) var(--ease-soft),
+    transform var(--motion-base) var(--ease-soft);
+}
+
+body:has([data-cookie-banner]) .tcm-back-to-top {
+  bottom: 7.5rem;
+}
+
+/* Hidden is not merely transparent: an invisible control must not take a click or
+   a tab stop, and the attribute is absent until the page is long enough to need it. */
+.tcm-back-to-top:not([data-visible]) {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  pointer-events: none;
+}
+
+/* For surfaces whose bottom-right corner is already occupied — the admin toast
+   stack lives there. */
+.tcm-back-to-top--left {
+  right: auto;
+  left: 1.25rem;
+}
+
+/* Magnetic pointer affordance. The wrapper — never the button — carries the
+   transform, so the effect cannot resize or reflow anything, and the button keeps
+   its own hover/active styling. Set by JS only on fine pointers. */
+.tcm-magnetic {
+  display: inline-flex;
+  transition: transform var(--motion-base) var(--ease-soft);
+}
+
+/* Only while the pointer is actually inside the control: `will-change` promotes a
+   layer, so carrying it on every call-to-action would spend memory on the many
+   wrappers that are never hovered. */
+.tcm-magnetic[data-magnet="active"] {
+  transition-duration: 90ms;
+  will-change: transform;
+}
+
+/*
+ * ---------------------------------------------------------------------------
+ * Authentication surfaces
+ * ---------------------------------------------------------------------------
+ */
+
+/* The signed-out canvas behind login, forgot/reset password, verify-email and
+   mfa-verify. A wash rather than a decoration: brand-50 sits one step from
+   stone-100 in luminance, so the panel on top of it stays the only thing with
+   elevation while the four pages stop feeling like four different products.
+   Applied to the layout's logged-out branch so it lands once. */
+.tcm-auth-canvas {
+  background-color: var(--color-stone-100);
+  background-image:
+    radial-gradient(
+      60rem 34rem at 50% -14rem,
+      color-mix(in srgb, var(--color-brand-500) 9%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 55%,
+      color-mix(in srgb, var(--color-brand-500) 5%, transparent)
+    );
+}
+
+/* Rejected code. The shake says "that one, again" faster than the sentence
+   below it can be read, and it travels on transform only, so no box moves the
+   row. Nothing depends on it: the error tint, the alert and its focus return
+   carry the same fact under reduced motion. */
+@keyframes tcm-otp-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-2px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+[data-shake="true"] {
+  animation: tcm-otp-shake var(--motion-base) var(--ease-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-shake="true"] {
+    animation: none;
+  }
+}
+
+/* Verification handoff. Both strokes declare `pathLength=1`, so the dash maths
+   is a normalised 0→1 instead of a measurement of the circle's circumference —
+   the tick can be redrawn at any size without touching this file. The resting
+   state is fully drawn and the animation only supplies the entrance, which is
+   what keeps a collapsed duration from leaving a blank circle on screen. */
+@keyframes tcm-check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.tcm-verify-check circle,
+.tcm-verify-check path {
+  fill: none;
+  stroke: var(--color-success);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.tcm-verify-check circle {
+  stroke-width: 2.5;
+  animation: tcm-check-draw 340ms var(--ease-enter);
+}
+
+.tcm-verify-check path {
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* Enters after the ring has settled, and — unlike a `both` fill — is simply
+     drawn during the gap rather than held invisible at dashoffset 1. */
+  animation: tcm-check-draw 240ms var(--ease-enter) 220ms;
 }

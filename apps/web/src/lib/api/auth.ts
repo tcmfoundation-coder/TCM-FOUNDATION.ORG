@@ -37,3 +37,18 @@ export function resetPassword(token: string, newPassword: string): Promise<{ suc
 export function changePassword(currentPassword: string, newPassword: string): Promise<{ success: true }> {
   return apiClient.post<{ success: true }>("/auth/change-password", { currentPassword, newPassword });
 }
+
+// Endpoint: GET /auth/verify-email?token=...
+// Authentication: None — the token from the emailed link is the credential.
+// Errors: 400 (malformed token, or an unknown/expired/already-used link, which
+// the backend reports as one indistinguishable case on purpose so this page
+// can't be used to probe whether an address has an account).
+export function verifyEmail(token: string): Promise<{ success: true }> {
+  const searchParams = new URLSearchParams({ token });
+  // revalidateSeconds: 0 because this is a state-changing GET, not a read: a
+  // cached response would show a visitor a stale "verified" for a link that no
+  // longer works (and never reaches the API at all).
+  return apiClient.get<{ success: true }>(`/auth/verify-email?${searchParams.toString()}`, {
+    revalidateSeconds: 0,
+  });
+}

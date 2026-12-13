@@ -78,7 +78,7 @@ export function TcmHubPopupDialog({ title, body, ctaLabel, url }: TcmHubPopupCon
       // Tailwind's preflight resets `margin: 0` on every element, which
       // cancels the UA stylesheet's `margin: auto` centering for a modal
       // <dialog> — so centering is set explicitly here, same as ui/modal.tsx.
-      className="fixed left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-md border border-stone-200 bg-white p-0 shadow-xl backdrop:bg-stone-950/60 motion-safe:animate-[popup-in_240ms_ease-out]"
+      className="fixed left-1/2 top-1/2 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-sm border border-stone-200 bg-white p-0 shadow-overlay backdrop:bg-stone-950/60 motion-safe:animate-[popup-in_var(--motion-base)_var(--ease-enter)]"
     >
       <div className="relative flex flex-col gap-3 bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 px-6 py-7 text-white">
         <button

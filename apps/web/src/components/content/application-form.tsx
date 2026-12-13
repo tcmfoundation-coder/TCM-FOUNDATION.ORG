@@ -94,17 +94,21 @@ function ApplicationFieldInput({
 }) {
   const name = `answers.${field.id}` as const;
   const options = field.options ?? [];
+  // `required` feeds the accessibility tree (the field is announced as required)
+  // and the asterisk in the label; the form is `noValidate`, so the message the
+  // person actually sees is the zod one above, not a browser bubble.
+  const mandatory = field.isRequired || undefined;
 
   switch (field.fieldType) {
     case "LONG_TEXT":
-      return <Textarea label={fieldLabel(field)} error={error} {...register(name)} />;
+      return <Textarea required={mandatory} label={fieldLabel(field)} error={error} {...register(name)} />;
     case "EMAIL":
-      return <Input label={fieldLabel(field)} type="email" error={error} {...register(name)} />;
+      return <Input required={mandatory} label={fieldLabel(field)} type="email" error={error} {...register(name)} />;
     case "PHONE":
-      return <Input label={fieldLabel(field)} type="tel" error={error} {...register(name)} />;
+      return <Input required={mandatory} label={fieldLabel(field)} type="tel" error={error} {...register(name)} />;
     case "SINGLE_SELECT":
       return (
-        <Select label={fieldLabel(field)} error={error} {...register(name)}>
+        <Select required={mandatory} label={fieldLabel(field)} error={error} {...register(name)}>
           <option value="">Select an option</option>
           {options.map((option) => (
             <option key={option} value={option}>
@@ -115,7 +119,7 @@ function ApplicationFieldInput({
       );
     case "MULTI_SELECT":
       return (
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className="flex flex-col gap-2" aria-describedby={error ? `${field.id}-error` : undefined}>
           <legend className="text-sm font-medium text-stone-800">{fieldLabel(field)}</legend>
           <div className="flex flex-col gap-2">
             {options.map((option) => (
@@ -123,6 +127,8 @@ function ApplicationFieldInput({
                 <input
                   type="checkbox"
                   value={option}
+                  // Not `required`: on a group of checkboxes the browser reads
+                  // that as every box being mandatory, which it is not.
                   className="size-4 rounded-sm border-stone-300 text-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-700"
                   {...register(name)}
                 />
@@ -130,7 +136,11 @@ function ApplicationFieldInput({
               </label>
             ))}
           </div>
-          {error && <p className="text-xs text-error">{error}</p>}
+          {error && (
+            <p id={`${field.id}-error`} role="alert" className="text-xs text-error">
+              {error}
+            </p>
+          )}
         </fieldset>
       );
     case "SHORT_TEXT":
@@ -183,6 +193,28 @@ export function ApplicationForm({ slug, fields }: { slug: string; fields: Applic
     }
   }
 
+  // A failed submit on a long, dynamically-built form otherwise leaves the
+  // person at the bottom of the page with errors scattered above them. Render
+  // order is the order someone reading the form meets the fields in, so the
+  // first invalid one by that order is where focus and the scroll belong.
+  function focusFirstInvalid(invalid: Partial<Record<keyof FormValues, unknown>> & { answers?: Record<string, unknown> }) {
+    const ordered = [
+      invalid.applicantName && "applicantName",
+      invalid.applicantEmail && "applicantEmail",
+      ...sortedFields.map((field) => invalid.answers?.[field.id] && `answers.${field.id}`),
+      invalid.consentedToContact && "consentedToContact",
+    ].filter((name): name is string => Boolean(name));
+    for (const name of ordered) {
+      if (!/^[A-Za-z0-9._-]+$/.test(name)) continue;
+      const el = document.querySelector<HTMLElement>(`[name="${name}"]`);
+      if (el) {
+        el.focus();
+        el.scrollIntoView({ block: "center" });
+        return;
+      }
+    }
+  }
+
   if (status === "success") {
     return (
       <Alert variant="success">
@@ -192,12 +224,18 @@ export function ApplicationForm({ slug, fields }: { slug: string; fields: Applic
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="flex flex-col gap-5" noValidate>
+    <form
+      noValidate
+      aria-busy={status === "loading"}
+      onSubmit={(e) => void handleSubmit(onSubmit, focusFirstInvalid)(e)}
+      className="flex flex-col gap-5"
+    >
       {status === "server-error" && errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Input label="Full Name *" error={errors.applicantName?.message} {...register("applicantName")} />
+        <Input required label="Full Name *" error={errors.applicantName?.message} {...register("applicantName")} />
         <Input
+          required
           label="Email Address *"
           type="email"
           error={errors.applicantEmail?.message}
@@ -226,6 +264,7 @@ export function ApplicationForm({ slug, fields }: { slug: string; fields: Applic
           <input
             id="consent-to-contact"
             type="checkbox"
+            required
             aria-describedby={errors.consentedToContact ? "consent-to-contact-error" : undefined}
             aria-invalid={errors.consentedToContact ? true : undefined}
             className="mt-0.5 size-4 shrink-0 rounded-sm border-stone-300 text-brand-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-700"
@@ -244,7 +283,7 @@ export function ApplicationForm({ slug, fields }: { slug: string; fields: Applic
           </label>
         </div>
         {errors.consentedToContact && (
-          <p id="consent-to-contact-error" className="text-xs text-error">
+          <p id="consent-to-contact-error" role="alert" className="text-xs text-error">
             {errors.consentedToContact.message}
           </p>
         )}

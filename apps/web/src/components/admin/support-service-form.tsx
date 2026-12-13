@@ -28,7 +28,7 @@ interface SupportServiceFormProps {
   submitLabel?: string;
 }
 
-export function SupportServiceForm({ service, onSubmit, onCancel, submitLabel = "Create Service" }: SupportServiceFormProps) {
+export function SupportServiceForm({ service, onSubmit, onCancel, submitLabel = "Add Support Service" }: SupportServiceFormProps) {
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -78,7 +78,7 @@ export function SupportServiceForm({ service, onSubmit, onCancel, submitLabel = 
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
+    <form noValidate onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       <Input label="Name" error={errors.name?.message} {...register("name")} />

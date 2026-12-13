@@ -15,7 +15,7 @@ export default function AdminError({ error, reset }: { error: Error & { digest?:
   }, [error]);
 
   return (
-    <main className="mx-auto flex min-h-[70vh] max-w-lg flex-col items-center justify-center gap-4 px-6 text-center">
+    <div className="mx-auto flex min-h-[70vh] max-w-lg flex-col items-center justify-center gap-4 text-center">
       <p className="text-xs font-medium uppercase tracking-wide text-error">Error</p>
       <h1 className="font-display text-3xl font-medium text-stone-900">Something went wrong on our side.</h1>
       <p className="text-stone-600">We&apos;re sorry for the inconvenience. Please try again.</p>
@@ -27,6 +27,6 @@ export default function AdminError({ error, reset }: { error: Error & { digest?:
           Return to Admin Dashboard
         </Link>
       </div>
-    </main>
+    </div>
   );
 }

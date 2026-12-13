@@ -22,6 +22,10 @@ import {
   Settings,
   ShieldCheck,
   UserCircle,
+  BarChart3,
+  KeyRound,
+  ListChecks,
+  ClipboardCheck,
 } from "lucide-react";
 
 export type NavGroupKey = "overview" | "content" | "operations" | "administration";
@@ -62,6 +66,7 @@ export const NAV_GROUPS: { key: NavGroupKey; label: string; items: AdminNavItem[
       { href: "/admin/content/social-links", label: "Social Links", icon: Share2, roles: CONTENT_ROLES, breadcrumb: ["Content", "Social Links"] },
       { href: "/admin/content/testimonials", label: "Testimonials", icon: Quote, roles: CONTENT_ROLES, breadcrumb: ["Content", "Testimonials"] },
       { href: "/admin/content/faq", label: "FAQ", icon: HelpCircle, roles: CONTENT_ROLES, breadcrumb: ["Content", "FAQ"] },
+      { href: "/admin/content/impact-stats", label: "Impact Stats", icon: BarChart3, roles: CONTENT_ROLES, breadcrumb: ["Content", "Impact Stats"] },
       { href: "/admin/content/downloads", label: "Downloadable Resources", icon: FileDown, roles: CONTENT_ROLES, breadcrumb: ["Content", "Downloadable Resources"] },
       { href: "/admin/media", label: "Media", icon: ImageIcon, roles: CONTENT_ROLES, breadcrumb: ["Content", "Media"] },
     ],
@@ -93,12 +98,44 @@ export const NAV_GROUPS: { key: NavGroupKey; label: string; items: AdminNavItem[
 // below so the header shows the right page title/breadcrumb there.
 const EXTRA_PAGES: AdminNavItem[] = [
   { href: "/admin/profile", label: "My Profile", icon: UserCircle, roles: [], breadcrumb: ["My Profile"] },
+  { href: "/admin/mfa-setup", label: "Two-Factor Setup", icon: KeyRound, roles: [], breadcrumb: ["Two-Factor Setup"] },
+];
+
+/**
+ * Pages addressed by an id, so no literal href can match them. Without these the
+ * header showed "Applications" while you were managing a campaign's fields, and
+ * the sidebar highlighted the wrong row.
+ */
+const PATTERN_PAGES: { pattern: RegExp; item: AdminNavItem }[] = [
+  {
+    pattern: /^\/admin\/applications\/[^/]+\/fields$/,
+    item: {
+      href: "/admin/applications",
+      label: "Application Form",
+      icon: ListChecks,
+      roles: MANAGEMENT_ROLES,
+      breadcrumb: ["Operations", "Applications", "Form Fields"],
+    },
+  },
+  {
+    pattern: /^\/admin\/applications\/[^/]+\/submissions$/,
+    item: {
+      href: "/admin/applications",
+      label: "Submissions",
+      icon: ClipboardCheck,
+      roles: MANAGEMENT_ROLES,
+      breadcrumb: ["Operations", "Applications", "Submissions"],
+    },
+  },
 ];
 
 export const ALL_NAV_ITEMS: AdminNavItem[] = [...NAV_GROUPS.flatMap((group) => group.items), ...EXTRA_PAGES];
 
 /** Finds the nav item whose href is the longest prefix match for a pathname. */
 export function findNavItemForPath(pathname: string): AdminNavItem | undefined {
+  for (const { pattern, item } of PATTERN_PAGES) {
+    if (pattern.test(pathname)) return item;
+  }
   let best: AdminNavItem | undefined;
   for (const item of ALL_NAV_ITEMS) {
     const matches = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -113,3 +150,51 @@ export function hasAnyRole(activeRoleNames: Set<string>, allowed: string[]): boo
   if (allowed.length === 0) return true;
   return allowed.some((role) => activeRoleNames.has(role));
 }
+
+/**
+ * Whether a route is one the caller's active roles may open, judged by the nav
+ * table's own role rules. Used where a component links out to a module it did not
+ * build the link list for — a dashboard stat card, for instance, only becomes a
+ * link if tapping it goes somewhere real.
+ */
+export function canOpenSection(activeRoleNames: Set<string>, href: string): boolean {
+  const entry = ALL_NAV_ITEMS.find((item) => item.href === href);
+  return entry ? hasAnyRole(activeRoleNames, entry.roles) : false;
+}
+
+export interface AdminSection {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** The sidebar group it lives in, shown as a caption so the same words in two
+   *  groups stay distinguishable ("Media" under Content, "Settings" under
+   *  Administration). */
+  group: string;
+}
+
+/**
+ * Every destination the current roles may actually open, flattened for the
+ * header's quick-jump. Derived from the same table the sidebar renders, so a
+ * result can never point at a route the person is not allowed to use, and adding
+ * a nav entry makes it searchable without a second list to maintain.
+ */
+export function sectionsForRoles(activeRoleNames: Set<string>): AdminSection[] {
+  const sections: AdminSection[] = [
+    ...NAV_GROUPS.flatMap((group) =>
+      group.items
+        .filter((item) => hasAnyRole(activeRoleNames, item.roles))
+        .map((item) => ({ href: item.href, label: item.label, icon: item.icon, group: group.label })),
+    ),
+    // Reachable from the profile menu rather than the sidebar, but still real
+    // destinations worth finding by name.
+    ...EXTRA_PAGES.map((item) => ({ ...item, group: "Account" })),
+  ];
+
+  const seen = new Set<string>();
+  return sections.filter((section) => {
+    if (seen.has(section.href)) return false;
+    seen.add(section.href);
+    return true;
+  });
+}
+

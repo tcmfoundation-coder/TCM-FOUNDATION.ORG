@@ -47,7 +47,7 @@ export async function FeaturedStory() {
                 }
                 fill
                 sizes="(min-width: 768px) 50vw, 100vw"
-                className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                className="object-cover transition-transform duration-(--motion-base) ease-soft group-hover:scale-[1.03]"
               />
             )}
           </div>
@@ -73,7 +73,7 @@ export async function FeaturedStory() {
               Read Story
               <ArrowRight
                 aria-hidden="true"
-                className="size-4 transition-transform duration-300 group-hover:translate-x-1"
+                className="size-4 transition-transform duration-(--motion-base) ease-soft group-hover:translate-x-1"
               />
             </Link>
           </div>

@@ -10,6 +10,7 @@ import { ExternalResources } from "@/components/home/external-resources";
 import { ResourcesPreview } from "@/components/home/resources-preview";
 import { Partners } from "@/components/home/partners";
 import { NewsletterSection } from "@/components/home/newsletter-section";
+import { Reveal } from "@/components/ui/reveal";
 import { getOrganizationJsonLd, serializeJsonLd } from "@/lib/organization-json-ld";
 import { buildMetadata } from "@/lib/seo";
 
@@ -35,15 +36,21 @@ export default async function HomePage() {
       <Mission />
       <Impact />
       <ProgramsPreview />
-      <FeaturedStory />
+      <Reveal>
+        <FeaturedStory />
+      </Reveal>
       {/* Renders nothing when no campaign is open, so the homepage closes up
           around it rather than showing an empty promotional block. */}
       <CallForApplicationsPreview />
       <GetInvolvedBand />
       <ExternalResources />
       <ResourcesPreview />
-      <Partners />
-      <NewsletterSection />
+      <Reveal>
+        <Partners />
+      </Reveal>
+      <Reveal>
+        <NewsletterSection />
+      </Reveal>
     </main>
   );
 }

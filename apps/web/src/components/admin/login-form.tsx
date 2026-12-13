@@ -77,10 +77,17 @@ export function LoginForm({
       {status === "error" && <Alert variant="error">{errorMessage}</Alert>}
       {status === "session-expired" && <Alert variant="info">Your session expired. Please sign in again.</Alert>}
 
-      <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="flex flex-col gap-5">
+      <form
+        noValidate
+        onSubmit={(e) => void handleSubmit(onSubmit)(e)}
+        className="flex flex-col gap-5"
+        aria-busy={status === "loading"}
+      >
         <Input
           label="Email"
           type="email"
+          required
+          autoComplete="username"
           placeholder="you@email.com"
           error={errors.email?.message}
           {...register("email")}
@@ -88,7 +95,9 @@ export function LoginForm({
         <div className="flex flex-col gap-2">
           <Input
             label="Password"
+            required
             type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
             placeholder="Enter your password"
             error={errors.password?.message}
             endAdornment={
@@ -96,7 +105,7 @@ export function LoginForm({
                 type="button"
                 onClick={() => setShowPassword((show) => !show)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="text-stone-400 hover:text-stone-600"
+                className="flex size-9 items-center justify-center rounded-sm text-stone-400 hover:text-stone-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-700"
               >
                 {showPassword ? (
                   <EyeOff aria-hidden="true" className="size-4" />

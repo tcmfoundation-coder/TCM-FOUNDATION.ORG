@@ -51,8 +51,16 @@ export function ForgotPasswordForm() {
     <div className="flex flex-col gap-6">
       {status === "error" && <Alert variant="error">Something went wrong. Please try again.</Alert>}
 
-      <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="flex flex-col gap-5">
-        <Input label="Email Address" type="email" error={errors.email?.message} {...register("email")} />
+      <form noValidate onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="flex flex-col gap-5">
+        <Input
+          label="Email Address"
+          type="email"
+          required
+          autoComplete="email"
+          placeholder="you@email.com"
+          error={errors.email?.message}
+          {...register("email")}
+        />
         <Button type="submit" disabled={status === "loading"} className="justify-center">
           {status === "loading" && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
           Send Reset Link

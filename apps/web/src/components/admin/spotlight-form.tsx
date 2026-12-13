@@ -30,7 +30,7 @@ interface SpotlightFormProps {
   submitLabel?: string;
 }
 
-export function SpotlightForm({ spotlight, onSubmit, onCancel, submitLabel = "Create Spotlight" }: SpotlightFormProps) {
+export function SpotlightForm({ spotlight, onSubmit, onCancel, submitLabel = "Add Spotlight" }: SpotlightFormProps) {
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [coverImage, setCoverImage] = useState<MediaRef | null>(spotlight?.coverImage ?? null);
@@ -76,7 +76,7 @@ export function SpotlightForm({ spotlight, onSubmit, onCancel, submitLabel = "Cr
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
+    <form noValidate onSubmit={(e) => void handleSubmit(handleFormSubmit)(e)} className="flex flex-col gap-5">
       {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       <MediaPicker label="Cover Image" value={coverImage} onChange={setCoverImage} />

@@ -59,20 +59,20 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="flex flex-col gap-5">
+    <form noValidate aria-busy={status === "loading"} onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="flex flex-col gap-5">
       {status === "server-error" && (
         <Alert variant="error">We couldn&apos;t send your message right now. Please try again.</Alert>
       )}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Input label="Full Name" error={errors.name?.message} {...register("name")} />
-        <Input label="Email Address" type="email" error={errors.email?.message} {...register("email")} />
+        <Input required label="Full Name" error={errors.name?.message} {...register("name")} />
+        <Input required label="Email Address" type="email" error={errors.email?.message} {...register("email")} />
         <Input label="Phone Number (optional)" type="tel" {...register("phone")} />
         <Input label="Organization (optional)" {...register("organization")} />
       </div>
 
-      <Input label="Subject" error={errors.subject?.message} {...register("subject")} />
-      <Textarea label="Message" error={errors.message?.message} {...register("message")} />
+      <Input required label="Subject" error={errors.subject?.message} {...register("subject")} />
+      <Textarea required label="Message" error={errors.message?.message} {...register("message")} />
 
       <TurnstileWidget onToken={setTurnstileToken} />
 

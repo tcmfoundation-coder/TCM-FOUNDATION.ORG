@@ -9,6 +9,8 @@ import { Modal } from "../ui/modal";
 import { ErrorState } from "../ui/error-state";
 import { DataTable, type Column } from "./data-table";
 import { ConfirmDialog } from "./confirm-dialog";
+import { RowAction } from "./row-action";
+import { showToast } from "../ui/toast";
 import { ApplicationFieldForm } from "./application-field-form";
 import {
   getCallForApplicationById,
@@ -71,6 +73,9 @@ export function ApplicationFieldsManager({ callForApplicationId }: { callForAppl
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadFields();
+    // `loadFields` closes over `callForApplicationId`, which is the real
+    // dependency; naming the function too would refetch on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callForApplicationId]);
 
   async function handleCreate(data: ApplicationFieldWriteInput) {
@@ -78,6 +83,7 @@ export function ApplicationFieldsManager({ callForApplicationId }: { callForAppl
       await createApplicationField(callForApplicationId, data);
       setCreateFormOpen(false);
       await loadFields();
+      showToast("Field added.", "success");
     } catch (err) {
       if (err instanceof ApiError) throw err;
       throw new Error("Failed to create field");
@@ -91,6 +97,7 @@ export function ApplicationFieldsManager({ callForApplicationId }: { callForAppl
       setEditFormOpen(false);
       setEditingField(null);
       await loadFields();
+      showToast("Field updated.", "success");
     } catch (err) {
       if (err instanceof ApiError) throw err;
       throw new Error("Failed to update field");
@@ -103,8 +110,15 @@ export function ApplicationFieldsManager({ callForApplicationId }: { callForAppl
       await deleteApplicationField(field.id);
       setDeleteDialog({ open: false, field: null });
       await loadFields();
+      showToast(`“${field.label}” has been deleted.`, "success");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to delete field");
+      // An action failure belongs in a toast: routing it through `error` would
+      // swap the whole table for an error screen over one failed delete.
+      showToast(
+        err instanceof ApiError ? err.message : "Couldn't delete this field. Please try again.",
+        "error",
+      );
+      setDeleteDialog({ open: false, field: null });
     } finally {
       setActionLoading(false);
     }
@@ -147,9 +161,10 @@ export function ApplicationFieldsManager({ callForApplicationId }: { callForAppl
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="font-display text-xl font-medium text-stone-900">
+          {/* h2, not h1: AdminHeader already renders the page's single h1. */}
+          <h2 className="font-display text-xl font-medium text-stone-900">
             {campaign?.title ?? "Application Fields"}
-          </h1>
+          </h2>
           <p className="mt-1 max-w-2xl text-sm text-stone-600">
             Define the questions applicants must answer for this campaign.
           </p>
@@ -177,6 +192,7 @@ export function ApplicationFieldsManager({ callForApplicationId }: { callForAppl
           columns={columns}
           data={fields}
           loading={loading}
+          caption="Application fields"
           empty={!loading && fields.length === 0}
           emptyTitle="No fields yet"
           emptyDescription="Add a field to start building this campaign's application form."
@@ -188,12 +204,13 @@ export function ApplicationFieldsManager({ callForApplicationId }: { callForAppl
           }
           rowActions={(field) => (
             <>
-              <Button variant="ghost" size="sm" title="Edit" onClick={() => handleEdit(field)}>
-                <Edit className="size-4" />
-              </Button>
-              <Button variant="ghost" size="sm" title="Delete" onClick={() => setDeleteDialog({ open: true, field })}>
-                <Trash2 className="size-4 text-error" />
-              </Button>
+              <RowAction icon={Edit} label={`Edit ${field.label}`} onClick={() => handleEdit(field)} />
+              <RowAction
+                icon={Trash2}
+                variant="danger"
+                label={`Delete ${field.label}`}
+                onClick={() => setDeleteDialog({ open: true, field })}
+              />
             </>
           )}
         />
@@ -203,7 +220,12 @@ export function ApplicationFieldsManager({ callForApplicationId }: { callForAppl
         <ApplicationFieldForm onSubmit={handleCreate} onCancel={() => setCreateFormOpen(false)} />
       </Modal>
 
-      <Modal open={editFormOpen} onClose={() => setEditFormOpen(false)} title="Edit Field">
+      <Modal
+        open={editFormOpen}
+        onClose={() => setEditFormOpen(false)}
+        title="Edit Field"
+        key={editingField?.id}
+      >
         {editingField && (
           <ApplicationFieldForm
             field={editingField}
@@ -212,7 +234,7 @@ export function ApplicationFieldsManager({ callForApplicationId }: { callForAppl
               setEditFormOpen(false);
               setEditingField(null);
             }}
-            submitLabel="Update Field"
+            submitLabel="Save changes"
           />
         )}
       </Modal>
@@ -221,9 +243,13 @@ export function ApplicationFieldsManager({ callForApplicationId }: { callForAppl
         open={deleteDialog.open}
         onClose={() => setDeleteDialog({ open: false, field: null })}
         onConfirm={() => deleteDialog.field && handleDelete(deleteDialog.field)}
-        title="Delete Field"
-        message={`Are you sure you want to delete "${deleteDialog.field?.label}"? This action cannot be undone.`}
-        confirmLabel="Delete"
+        title="Delete this field?"
+        message={
+          deleteDialog.field
+            ? `“${deleteDialog.field.label}” will be removed from this application form. Submissions that already answered it keep their answers. This can’t be undone.`
+            : "This field will be removed from the application form. This can’t be undone."
+        }
+        confirmLabel="Delete field"
         variant="danger"
         loading={actionLoading}
       />

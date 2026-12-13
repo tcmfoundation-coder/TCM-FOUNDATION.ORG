@@ -10,7 +10,7 @@ export default async function AdminResetPasswordPage({ searchParams }: PageProps
   const resetToken = typeof token === "string" ? token : undefined;
 
   return (
-    <main className="mx-auto flex min-h-[70vh] max-w-sm flex-col justify-center gap-8 px-6 py-16">
+    <div className="mx-auto flex w-full max-w-sm flex-col gap-8">
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-2xl font-medium text-stone-900">Set a New Password</h1>
         <p className="text-sm text-stone-600">Choose a new password for your account.</p>
@@ -32,6 +32,6 @@ export default async function AdminResetPasswordPage({ searchParams }: PageProps
           </Link>
         </div>
       )}
-    </main>
+    </div>
   );
 }

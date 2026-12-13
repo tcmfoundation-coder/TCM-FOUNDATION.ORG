@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ContentList } from "./content-list";
 import { SpotlightForm } from "./spotlight-form";
+import { editorialColumns } from "./editorial-columns";
 import {
   listSpotlightsAdmin,
   deleteSpotlight,
@@ -70,7 +71,7 @@ export function SpotlightsList() {
   return (
     <ContentList
       title="Spotlights"
-      description="Create and edit spotlight stories"
+      description="Stories that spotlight the people and communities TCM Foundation works with."
       items={spotlights}
       loading={loading}
       error={error}
@@ -94,12 +95,18 @@ export function SpotlightsList() {
             spotlight={editingSpotlight}
             onSubmit={handleUpdate}
             onCancel={() => setEditingSpotlight(null)}
-            submitLabel="Update Spotlight"
+            submitLabel="Save changes"
           />
         ) : null
       }
-      emptyTitle="No spotlights found"
-      emptyDescription="Create your first spotlight to get started."
+      emptyTitle="No spotlights yet"
+      emptyDescription="Spotlights honour people TCM works with, and appear under Resources → Spotlights."
+      minWidth={860}
+      canView={(spotlight) => spotlight.isPublished}
+      columns={editorialColumns<SpotlightAdmin>({
+        author: false,
+        subtitle: (spotlight) => spotlight.subjectName,
+      })}
     />
   );
 }

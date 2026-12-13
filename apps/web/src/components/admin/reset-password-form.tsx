@@ -72,17 +72,25 @@ export function ResetPasswordForm({ token }: { token: string }) {
         </div>
       )}
 
-      <form onSubmit={(e) => void handleSubmit(onSubmit)(e)} className="flex flex-col gap-5">
+      <form
+        noValidate
+        onSubmit={(e) => void handleSubmit(onSubmit)(e)}
+        className="flex flex-col gap-5"
+        aria-busy={status === "loading"}
+      >
         <Input
           label="New Password"
           type="password"
+          required
           autoComplete="new-password"
+          hint="At least 12 characters."
           error={errors.newPassword?.message}
           {...register("newPassword")}
         />
         <Input
           label="Confirm New Password"
           type="password"
+          required
           autoComplete="new-password"
           error={errors.confirmPassword?.message}
           {...register("confirmPassword")}

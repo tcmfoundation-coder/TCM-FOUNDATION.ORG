@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LinkPill, LinkPillRow } from "@/components/ui/link-pill";
 import { GraduationCap } from "lucide-react";
 import { listOpportunities, type OpportunityType } from "@/lib/api/opportunities";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -36,30 +37,37 @@ export default async function OpportunitiesIndexPage({
         Opportunities Desk
       </h1>
 
-      <div className="mb-10 flex gap-2">
+      <LinkPillRow className="mb-10">
         {FILTERS.map((filter) => (
-          <Link
+          <LinkPill
             key={filter.label}
             href={filter.value ? `/resources/opportunities?type=${filter.value}` : "/resources/opportunities"}
-            className={`rounded-sm px-3.5 py-1.5 text-sm font-medium ${
-              selectedType === filter.value
-                ? "bg-brand-600 text-white"
-                : "border border-stone-200 text-stone-600 hover:border-brand-300"
-            }`}
+            active={selectedType === filter.value}
           >
             {filter.label}
-          </Link>
+          </LinkPill>
         ))}
-      </div>
+      </LinkPillRow>
 
       {opportunities.length === 0 ? (
         <EmptyState icon={GraduationCap} title="No opportunities available right now" />
       ) : (
         <div className="grid gap-6 md:grid-cols-3">
           {opportunities.map((opportunity) => (
-            <article key={opportunity.id} className="flex flex-col gap-3 border border-stone-200 p-6">
+            <article key={opportunity.id} className="flex flex-col gap-3 rounded-sm border border-stone-200 p-6">
               <Badge tone="brand">{opportunity.type}</Badge>
-              <h2 className="font-display text-lg font-medium text-stone-900">{opportunity.title}</h2>
+              {/* The detail route exists (and is in the sitemap) but nothing in
+                  the interface linked to it: the only action on a card sent
+                  people straight off-site. The title is now the way in, while
+                  "Apply" keeps its existing external destination. */}
+              <h2 className="font-display text-lg font-medium text-stone-900">
+                <Link
+                  href={`/resources/opportunities/${opportunity.slug}`}
+                  className="rounded-sm hover:text-brand-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+                >
+                  {opportunity.title}
+                </Link>
+              </h2>
               <p className="line-clamp-3 text-sm text-stone-600">{opportunity.description}</p>
               {opportunity.deadline && (
                 <p className="text-xs text-stone-500">

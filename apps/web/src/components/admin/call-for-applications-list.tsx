@@ -4,13 +4,16 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Edit, Eye, ListChecks, ClipboardList, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
-import { Badge } from "../ui/badge";
 import { Modal } from "../ui/modal";
 import { DataTable, type Column } from "./data-table";
 import { SearchFilterBar } from "./search-filter-bar";
 import { ConfirmDialog } from "./confirm-dialog";
 import { CallForApplicationForm } from "./call-for-application-form";
 import { ErrorState } from "../ui/error-state";
+import { ListHeader } from "./list-header";
+import { RowAction } from "./row-action";
+import { StatusBadge } from "./status";
+import { showToast } from "../ui/toast";
 import {
   listCallForApplicationsAdmin,
   deleteCallForApplication,
@@ -20,18 +23,6 @@ import {
   type CallForApplicationWriteInput,
 } from "@/lib/api/call-for-applications";
 import { ApiError } from "@/lib/api-client";
-
-const STATUS_LABELS: Record<CallForApplicationAdmin["status"], string> = {
-  DRAFT: "Draft",
-  OPEN: "Open",
-  CLOSED: "Closed",
-};
-
-const STATUS_TONES: Record<CallForApplicationAdmin["status"], "neutral" | "brand"> = {
-  DRAFT: "neutral",
-  OPEN: "brand",
-  CLOSED: "neutral",
-};
 
 export function CallForApplicationsList() {
   const router = useRouter();
@@ -95,11 +86,7 @@ export function CallForApplicationsList() {
     {
       key: "status",
       label: "Status",
-      render: (value) => (
-        <Badge tone={STATUS_TONES[value as CallForApplicationAdmin["status"]]}>
-          {STATUS_LABELS[value as CallForApplicationAdmin["status"]]}
-        </Badge>
-      ),
+      render: (value) => <StatusBadge status={String(value)} />,
     },
     {
       key: "fields",
@@ -124,13 +111,15 @@ export function CallForApplicationsList() {
       setActionLoading(true);
       await deleteCallForApplication(campaign.id);
       setDeleteDialog({ open: false, campaign: null });
+      showToast(`“${campaign.title}” and its submissions have been deleted.`, "success");
       await loadCampaigns();
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(`Failed to delete campaign: ${err.message}`);
-      } else {
-        setError("Failed to delete campaign");
-      }
+      // Reported as a toast, not page-level error state: a failed delete must not
+      // replace the list the user is working in with an error screen.
+      showToast(
+        err instanceof ApiError ? `Couldn't delete “${campaign.title}”: ${err.message}` : "Couldn't delete this campaign. Please try again.",
+        "error",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -174,21 +163,25 @@ export function CallForApplicationsList() {
   }
 
   if (error) {
-    return <ErrorState title="Error loading campaigns" description={error} onRetry={loadCampaigns} />;
+    return (
+      <div role="alert">
+        <ErrorState title="Couldn’t load campaigns" description={error} onRetry={loadCampaigns} />
+      </div>
+    );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-2xl text-sm text-stone-600">Manage TCM&apos;s Call for Applications campaigns and review submissions.</p>
+      <ListHeader description="Manage TCM’s Call for Applications campaigns, the questions each one asks, and the submissions they collect.">
         <Button onClick={() => setCreateFormOpen(true)}>
           <Plus className="size-4" aria-hidden="true" />
-          Create Campaign
+          Create campaign
         </Button>
-      </div>
+      </ListHeader>
 
       <SearchFilterBar
-        searchPlaceholder="Search campaigns..."
+        searchLabel="Search campaigns"
+        searchPlaceholder="Search by title or slug…"
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
         filters={[
@@ -225,45 +218,37 @@ export function CallForApplicationsList() {
         }
         rowActions={(campaign) => (
           <>
-            <Button variant="ghost" size="sm" title="View public page" onClick={() => handleView(campaign)}>
-              <Eye className="size-4" />
-            </Button>
-            <Button variant="ghost" size="sm" title="Edit" onClick={() => handleEdit(campaign)}>
-              <Edit className="size-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Manage fields"
+            <RowAction
+              icon={Eye}
+              label={`Preview “${campaign.title}” on the public site`}
+              onClick={() => handleView(campaign)}
+            />
+            <RowAction icon={Edit} label={`Edit “${campaign.title}”`} onClick={() => handleEdit(campaign)} />
+            <RowAction
+              icon={ListChecks}
+              label={`Manage the application fields for “${campaign.title}”`}
               onClick={() => router.push(`/admin/applications/${campaign.id}/fields`)}
-            >
-              <ListChecks className="size-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              title="View submissions"
+            />
+            <RowAction
+              icon={ClipboardList}
+              label={`View submissions for “${campaign.title}”`}
               onClick={() => router.push(`/admin/applications/${campaign.id}/submissions`)}
-            >
-              <ClipboardList className="size-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Delete"
+            />
+            <RowAction
+              icon={Trash2}
+              label={`Delete “${campaign.title}”`}
+              variant="danger"
               onClick={() => setDeleteDialog({ open: true, campaign })}
-            >
-              <Trash2 className="size-4 text-error" />
-            </Button>
+            />
           </>
         )}
       />
 
-      <Modal open={createFormOpen} onClose={() => setCreateFormOpen(false)} title="Create Campaign">
+      <Modal open={createFormOpen} onClose={() => setCreateFormOpen(false)} title="Add Campaign" size="lg">
         <CallForApplicationForm onSubmit={handleCreate} onCancel={() => setCreateFormOpen(false)} />
       </Modal>
 
-      <Modal open={editFormOpen} onClose={() => setEditFormOpen(false)} title="Edit Campaign">
+      <Modal open={editFormOpen} onClose={() => setEditFormOpen(false)} title="Edit Campaign" size="lg">
         {editingCampaign && (
           <CallForApplicationForm
             campaign={editingCampaign}
@@ -272,7 +257,7 @@ export function CallForApplicationsList() {
               setEditFormOpen(false);
               setEditingCampaign(null);
             }}
-            submitLabel="Update Campaign"
+            submitLabel="Save changes"
           />
         )}
       </Modal>

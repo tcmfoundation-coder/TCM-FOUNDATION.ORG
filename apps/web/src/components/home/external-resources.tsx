@@ -1,6 +1,7 @@
 import { GraduationCap, PlayCircle } from "lucide-react";
 import { getSiteSettings } from "@/lib/api/site-settings";
 import { ExternalLink } from "../ui/external-link";
+import { RevealGroup } from "../ui/reveal";
 import { buttonStyles } from "../ui/button";
 
 // Learning Hub and TCM TV are both real, client-approved external
@@ -13,7 +14,7 @@ export async function ExternalResources() {
 
   return (
     <section className="mx-auto max-w-6xl px-6 py-16 md:py-24">
-      <div className="grid gap-6 md:grid-cols-2">
+      <RevealGroup className="grid gap-6 md:grid-cols-2">
         <div className="flex flex-col items-start gap-5 rounded-sm border border-stone-200 p-8">
           <GraduationCap aria-hidden="true" className="size-8 text-brand-700" />
           <div className="flex flex-col gap-2">
@@ -57,7 +58,7 @@ export async function ExternalResources() {
             </span>
           )}
         </div>
-      </div>
+      </RevealGroup>
     </section>
   );
 }
