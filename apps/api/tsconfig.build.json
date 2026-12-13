@@ -1,4 +1,14 @@
 {
   "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    // `deleteOutDir` in nest-cli.json wipes dist at the start of every build, but
+    // the incremental cache defaults to sitting beside the project file, so it
+    // survives. tsc then finds nothing "changed", emits nothing, and exits 0 —
+    // a build that reports success and leaves no dist behind. Keeping the cache
+    // inside the output directory means wiping the output wipes the cache.
+    "tsBuildInfoFile": "./dist/.tsbuildinfo"
+  },
+  "include": ["src/**/*"],
   "exclude": ["node_modules", "test", "dist", "**/*spec.ts"]
 }
