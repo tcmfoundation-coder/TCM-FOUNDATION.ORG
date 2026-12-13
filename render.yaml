@@ -30,10 +30,10 @@ services:
       && npm run build --workspace=packages/shared
       && npm run build --workspace=apps/api
 
-    # NOT `npm run start:prod --workspace=apps/api`: that script runs
-    # `node dist/main`, but `nest build` in this monorepo emits
-    # apps/api/dist/src/main.js.
-    startCommand: node apps/api/dist/src/main.js
+    # apps/api/dist/main.js, matching the package's own start:prod script.
+    # tsconfig.build.json used to leave the TypeScript root unconstrained, so the
+    # emit landed at dist/src/main.js and this path did not exist.
+    startCommand: node apps/api/dist/main.js
 
     # Migrations run before the new version starts, so the API never boots against
     # a schema it is ahead of. The 11 committed migrations are idempotent, so this
