@@ -5,41 +5,43 @@ import { RevealGroup } from "../ui/reveal";
 
 // Only the actions in the approved V1 "Get Involved" scope (Donate,
 // Partnerships, Volunteer, Careers) — no "Become a Member" or similar, which
-// isn't part of the approved scope. Donate stays visually primary: it is the
-// clearest single ask on a section that otherwise presents four options.
+// isn't part of the approved scope.
 //
-// The one-word verbs describe what each existing action already is. No blurb
-// on Donate: describing how funds are used would be an organizational claim
-// TCM has not supplied, so the card earns its primacy through size, contrast
-// and position instead.
+// The supporting lines are reused verbatim from the Get Involved page rather
+// than written here: each tile can say what it is without introducing an
+// organizational claim TCM has not supplied. Donate stays visually primary
+// through size, contrast and position, not through louder copy.
 const PRIMARY_ACTION = {
   href: "/get-involved#donate",
   verb: "Give",
   label: "Donate",
-  // "Donate" was the title and the CTA, so the tile read "GIVE / Donate /
-  // Donate →" without saying what the arrow does. The CTA now states the
-  // destination instead of repeating the label above it.
+  description:
+    "Your support helps TCM Foundation equip Muslim women with the knowledge, opportunities, and networks to thrive.",
   cta: "Go to Donate",
   icon: HandHeart,
 };
 
-const SECONDARY_ACTIONS = [
-  {
-    href: "/get-involved#partner",
-    verb: "Collaborate",
-    label: "Partner With Us",
-    icon: Handshake,
-  },
+const PARTNER_ACTION = {
+  href: "/get-involved#partner",
+  verb: "Collaborate",
+  label: "Partner With Us",
+  description: "Organizations and businesses can partner with TCM Foundation to expand our reach and impact.",
+  icon: Handshake,
+};
+
+const PATHWAY_ACTIONS = [
   {
     href: "/get-involved#volunteer",
     verb: "Contribute",
     label: "Volunteer",
+    description: "Share your time and skills to support TCM Foundation's programs and community.",
     icon: Users,
   },
   {
     href: "/get-involved#careers",
     verb: "Build",
     label: "Careers",
+    description: "Explore career opportunities with TCM Foundation.",
     icon: Briefcase,
   },
 ];
@@ -72,21 +74,25 @@ export function GetInvolvedBand() {
           </h2>
         </div>
 
-        {/* Deliberately not four identical tiles: Donate is the primary ask and
-            is sized to say so. */}
-        <RevealGroup className="grid gap-4 lg:grid-cols-3">
+        {/* Bento grid: Donate spans the left five columns and stretches to the
+            full block height, so its copy and CTA fill the card rather than
+            leaving dead space. The right seven columns stack Partner above a
+            two-up Volunteer/Careers row, keeping every tile purposeful at
+            desktop width and a single Donate-first column on phones. */}
+        <RevealGroup className="grid gap-4 lg:grid-cols-12">
           <Link
             href={PRIMARY_ACTION.href}
-            className="group flex flex-col justify-between gap-6 rounded-sm bg-white p-6 text-brand-950 transition-transform duration-(--motion-base) ease-soft hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:row-span-3 lg:p-8"
+            className="group flex flex-col justify-between gap-8 rounded-sm bg-white p-6 text-brand-950 transition-transform duration-(--motion-base) ease-soft hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:col-span-5 lg:p-8"
           >
-            <div className="flex flex-col gap-3">
-              <PRIMARY_ACTION.icon aria-hidden="true" className="size-7 text-brand-700" />
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-brand-700">
-                {PRIMARY_ACTION.verb}
-              </p>
-              <p className="font-display text-2xl font-medium lg:text-3xl">{PRIMARY_ACTION.label}</p>
+            <div className="flex flex-col items-start gap-3">
+              <span className="inline-flex size-11 items-center justify-center rounded-sm bg-brand-50 text-brand-700">
+                <PRIMARY_ACTION.icon aria-hidden="true" className="size-6" />
+              </span>
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-brand-700">{PRIMARY_ACTION.verb}</p>
+              <p className="font-display text-3xl font-medium lg:text-4xl">{PRIMARY_ACTION.label}</p>
+              <p className="mt-1 max-w-sm text-base leading-relaxed text-stone-700">{PRIMARY_ACTION.description}</p>
             </div>
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700">
+            <span className="inline-flex items-center gap-2 self-start rounded-sm bg-brand-600 px-5 py-2.5 text-sm font-medium text-white transition-colors duration-(--motion-fast) ease-soft group-hover:bg-brand-700">
               {PRIMARY_ACTION.cta}
               <ArrowRight
                 aria-hidden="true"
@@ -95,26 +101,51 @@ export function GetInvolvedBand() {
             </span>
           </Link>
 
-          <div className="flex flex-col gap-4 lg:col-span-2">
-            {SECONDARY_ACTIONS.map((action) => (
-              <Link
-                key={action.href}
-                href={action.href}
-                className="group flex items-center gap-4 rounded-sm border border-white/20 bg-white/5 p-5 transition-colors duration-(--motion-base) ease-soft hover:border-white/40 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:p-6"
-              >
-                <action.icon aria-hidden="true" className="size-6 shrink-0 text-white/70" />
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-xs font-medium uppercase tracking-[0.14em] text-white/60">
-                    {action.verb}
-                  </span>
-                  <span className="font-display text-lg font-medium">{action.label}</span>
+          <div className="flex flex-col gap-4 lg:col-span-7">
+            <Link
+              href={PARTNER_ACTION.href}
+              className="group flex items-start gap-4 rounded-sm border border-white/20 bg-white/5 p-5 transition-colors duration-(--motion-base) ease-soft hover:border-white/40 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:items-center lg:p-6"
+            >
+              <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm border border-white/10 bg-white/5 text-white/80">
+                <PARTNER_ACTION.icon aria-hidden="true" className="size-5" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-xs font-medium uppercase tracking-[0.14em] text-white/60">
+                  {PARTNER_ACTION.verb}
                 </span>
-                <ArrowRight
-                  aria-hidden="true"
-                  className="ml-auto size-4 shrink-0 text-white/70 transition-transform duration-(--motion-base) ease-soft group-hover:translate-x-1"
-                />
-              </Link>
-            ))}
+                <span className="font-display text-xl font-medium">{PARTNER_ACTION.label}</span>
+                <span className="text-sm leading-relaxed text-white/70">{PARTNER_ACTION.description}</span>
+              </span>
+              <ArrowRight
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-white/60 transition-transform duration-(--motion-base) ease-soft group-hover:translate-x-1 sm:mt-0"
+              />
+            </Link>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {PATHWAY_ACTIONS.map((action) => (
+                <Link
+                  key={action.href}
+                  href={action.href}
+                  className="group flex flex-col gap-5 rounded-sm border border-white/20 bg-white/5 p-5 transition-colors duration-(--motion-base) ease-soft hover:border-white/40 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:p-6"
+                >
+                  <span className="flex items-center justify-between">
+                    <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm border border-white/10 bg-white/5 text-white/80">
+                      <action.icon aria-hidden="true" className="size-5" />
+                    </span>
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-white/60 transition-transform duration-(--motion-base) ease-soft group-hover:translate-x-1"
+                    />
+                  </span>
+                  <span className="flex flex-col gap-1">
+                    <span className="text-xs font-medium uppercase tracking-[0.14em] text-white/60">{action.verb}</span>
+                    <span className="font-display text-xl font-medium">{action.label}</span>
+                    <span className="mt-1 text-sm leading-relaxed text-white/70">{action.description}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
           </div>
         </RevealGroup>
       </div>
