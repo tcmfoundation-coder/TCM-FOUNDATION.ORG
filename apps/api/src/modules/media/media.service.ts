@@ -706,6 +706,10 @@ export class MediaService {
         () => this.prisma.spotlight.count({ where: { coverImageId: id } }),
       ],
       [
+        'download banner image',
+        () => this.prisma.download.count({ where: { bannerImageId: id } }),
+      ],
+      [
         'download file',
         () => this.prisma.download.count({ where: { fileId: id } }),
       ],

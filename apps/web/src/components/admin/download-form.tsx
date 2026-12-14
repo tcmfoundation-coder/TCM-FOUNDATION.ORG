@@ -36,6 +36,7 @@ export function DownloadForm({ download, onSubmit, onCancel, submitLabel = "Add 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [file, setFile] = useState<MediaRef | null>(download?.file ?? null);
   const [fileError, setFileError] = useState<string | undefined>(undefined);
+  const [banner, setBanner] = useState<MediaRef | null>(download?.bannerImage ?? null);
 
   const {
     register,
@@ -70,6 +71,7 @@ export function DownloadForm({ download, onSubmit, onCancel, submitLabel = "Add 
         title: data.title,
         description: data.description || undefined,
         fileId: file.id,
+        bannerImageId: banner?.id ?? null,
       });
     } catch (error) {
       setStatus("error");
@@ -97,6 +99,14 @@ export function DownloadForm({ download, onSubmit, onCancel, submitLabel = "Add 
         {...register("slug")}
       />
       <Textarea label="Description" error={errors.description?.message} {...register("description")} />
+
+      <MediaPicker
+        label="Card banner"
+        mode="image"
+        value={banner}
+        onChange={setBanner}
+        hint="Optional. Shown on the downloadable materials card and its detail page. Landscape images (16:9) work best; without one, the card uses a branded fallback."
+      />
 
       <MediaPicker
         label="File"

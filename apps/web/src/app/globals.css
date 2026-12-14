@@ -359,6 +359,29 @@ html {
   }
 }
 
+/* Carousel caption settle: a quick fade/rise when the featured slide changes,
+   echoing the reference's detail panel swap without shifting layout. */
+@keyframes tcm-caption-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tcm-caption-in {
+  animation: tcm-caption-in var(--motion-base) var(--ease-enter);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tcm-caption-in {
+    animation: none;
+  }
+}
+
 /* Toasts rise from the edge they belong to and are interruptible: hovering keeps
    a message up rather than dismissing mid-read. */
 @keyframes tcm-toast-in {

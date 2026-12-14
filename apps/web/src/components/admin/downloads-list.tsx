@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
+import { ImageIcon } from "lucide-react";
 import { ContentList } from "./content-list";
 import { DownloadForm } from "./download-form";
 import {
@@ -113,9 +115,27 @@ export function DownloadsList() {
           label: "Title",
           sortable: true,
           render: (value, row) => (
-            <div>
-              <p className="font-medium text-stone-900">{row.title}</p>
-              <p className="text-xs text-stone-500">{row.slug}</p>
+            <div className="flex items-center gap-3">
+              {row.bannerImage?.secureUrl ? (
+                <Image
+                  src={row.bannerImage.secureUrl}
+                  alt=""
+                  width={48}
+                  height={30}
+                  className="h-[30px] w-12 shrink-0 rounded-sm object-cover"
+                />
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="flex h-[30px] w-12 shrink-0 items-center justify-center rounded-sm bg-stone-100 text-stone-400"
+                >
+                  <ImageIcon className="size-4" />
+                </div>
+              )}
+              <div>
+                <p className="font-medium text-stone-900">{row.title}</p>
+                <p className="text-xs text-stone-500">{row.slug}</p>
+              </div>
             </div>
           ),
         },

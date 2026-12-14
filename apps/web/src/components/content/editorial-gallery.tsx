@@ -383,7 +383,7 @@ export function EditorialGallery({ items }: { items: GalleryItem[] }) {
     // Negative margins let the gallery breathe wider than the surrounding
     // prose column, which is what gives it the reference's presence. Capped
     // and only applied where there is room, so it can never overflow the page.
-    <div className="flex flex-col lg:-mx-12 xl:-mx-28">
+    <div className="flex flex-col lg:-mx-12 xl:-mx-48">
       {/* Controls sit above the imagery, right-aligned with the section
           heading, so they never cover a photograph. */}
       {multi && (
@@ -397,7 +397,7 @@ export function EditorialGallery({ items }: { items: GalleryItem[] }) {
         ref={viewportRef}
         // Clipped, not scrolled: the page never gains a sideways scrollbar and
         // horizontal drags are handled here while vertical touches still pan.
-        className="relative h-72 touch-pan-y select-none overflow-hidden rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 sm:h-[23rem] lg:h-[32rem]"
+        className="relative h-72 touch-pan-y select-none overflow-hidden rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-700 sm:h-[23rem] lg:h-[32rem]"
         tabIndex={0}
         role="group"
         aria-roledescription="carousel"
@@ -443,7 +443,7 @@ export function EditorialGallery({ items }: { items: GalleryItem[] }) {
                       ? `Open image ${i + 1} of ${count} full screen: ${item.alt}`
                       : `Show image ${i + 1} of ${count}: ${item.alt}`
                   }
-                  className="group relative block h-full w-full overflow-hidden rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+                  className="group relative block h-full w-full overflow-hidden rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
                 >
                   <Image
                     src={item.src}
@@ -466,7 +466,7 @@ export function EditorialGallery({ items }: { items: GalleryItem[] }) {
           index so assistive tech announces the change when you navigate. */}
       <div
         key={featured.id}
-        className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+        className="tcm-caption-in mt-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
         aria-live="polite"
       >
         <div className="flex min-w-0 flex-col gap-1.5">

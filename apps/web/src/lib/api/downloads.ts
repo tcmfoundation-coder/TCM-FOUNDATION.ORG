@@ -1,18 +1,29 @@
 import { apiClient } from "../api-client";
-import type { MediaRef } from "./media-ref";
+import type { MediaRef, MediaType } from "./media-ref";
 
 // Shape returned by the public GET /downloads, /downloads/:slug endpoints.
+export interface DownloadBannerImage {
+  id: string;
+  type: MediaType;
+  secureUrl: string;
+  altText: string;
+  width: number | null;
+  height: number | null;
+}
+
 export interface Download {
   id: string;
   slug: string;
   title: string;
   description: string | null;
   file: MediaRef | null;
+  bannerImage: DownloadBannerImage | null;
 }
 
 // Shape returned by GET /downloads/admin, /downloads/id/:id.
 export interface DownloadAdmin extends Download {
   fileId: string;
+  bannerImageId: string | null;
   isPublished: boolean;
   createdAt: string;
   updatedAt: string;
@@ -50,6 +61,7 @@ export interface DownloadWriteInput {
   title: string;
   description?: string;
   fileId: string;
+  bannerImageId?: string | null;
 }
 
 // Endpoint: POST /downloads

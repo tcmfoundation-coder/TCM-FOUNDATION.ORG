@@ -249,6 +249,7 @@ model Media {
   articlesAsCover    Article[]    @relation("ArticleCover")
   spotlightsAsCover  Spotlight[]  @relation("SpotlightCover")
   downloadsAsFile    Download[]   @relation("DownloadFile")
+  downloadsAsBanner  Download[]   @relation("DownloadBanner")
   avatarsOfUsers     User[]       @relation("UserAvatar")
 
   @@index([type, createdAt])
@@ -501,15 +502,17 @@ model Spotlight {
 }
 
 model Download {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  title       String
-  description String?
-  fileId      String
-  file        Media    @relation("DownloadFile", fields: [fileId], references: [id])
-  isPublished Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  title         String
+  description   String?
+  fileId        String
+  file          Media    @relation("DownloadFile", fields: [fileId], references: [id])
+  bannerImageId String?
+  bannerImage   Media?   @relation("DownloadBanner", fields: [bannerImageId], references: [id])
+  isPublished   Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@index([isPublished, createdAt])
 }

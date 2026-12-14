@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Download as DownloadIcon } from "lucide-react";
 import { getDownloadBySlug } from "@/lib/api/downloads";
 import { fetchOrNotFound } from "@/lib/api/fetch-or-not-found";
@@ -28,6 +29,18 @@ export default async function DownloadPage({ params }: PageProps<"/resources/dow
           { label: download.title },
         ]}
       />
+      {download.bannerImage && (
+        <div className="relative mt-6 aspect-[16/8] w-full overflow-hidden rounded-sm bg-stone-100">
+          <Image
+            src={download.bannerImage.secureUrl}
+            alt={download.bannerImage.altText}
+            fill
+            priority
+            sizes="(min-width: 768px) 768px, 100vw"
+            className="object-cover"
+          />
+        </div>
+      )}
       <h1 className="mt-6 font-display text-4xl font-medium tracking-tight text-stone-900 md:text-5xl">
         {download.title}
       </h1>

@@ -28,4 +28,10 @@ export class CreateDownloadDto {
   @IsString()
   @Matches(CUID_PATTERN)
   fileId!: string;
+
+  /** Optional card banner image; pass null on update to remove it. */
+  @IsOptional()
+  @IsString()
+  @Matches(CUID_PATTERN)
+  bannerImageId?: string | null;
 }

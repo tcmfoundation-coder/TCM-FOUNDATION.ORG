@@ -30,11 +30,24 @@ const PUBLIC_SELECT = {
       sizeBytes: true,
     },
   },
+  // Images are public assets (same select shape as blog/article/spotlight
+  // covers); unlike the document file, the browser loads this directly.
+  bannerImage: {
+    select: {
+      id: true,
+      type: true,
+      secureUrl: true,
+      altText: true,
+      width: true,
+      height: true,
+    },
+  },
 } as const;
 
 const ADMIN_SELECT = {
   ...PUBLIC_SELECT,
   fileId: true,
+  bannerImageId: true,
   isPublished: true,
   createdAt: true,
   updatedAt: true,
@@ -89,6 +102,9 @@ export class DownloadsService {
 
   async create(dto: CreateDownloadDto, actorId: string, ipAddress?: string) {
     await this.assertMediaReference(dto.fileId);
+    if (dto.bannerImageId) {
+      await this.assertBannerImageReference(dto.bannerImageId);
+    }
     try {
       const download = await this.prisma.download.create({
         data: {
@@ -96,6 +112,7 @@ export class DownloadsService {
           title: dto.title,
           description: dto.description,
           fileId: dto.fileId,
+          bannerImageId: dto.bannerImageId ?? null,
         },
         select: ADMIN_SELECT,
       });
@@ -121,6 +138,9 @@ export class DownloadsService {
   ) {
     const before = await this.getById(id);
     if (dto.fileId) await this.assertMediaReference(dto.fileId);
+    if (dto.bannerImageId) {
+      await this.assertBannerImageReference(dto.bannerImageId);
+    }
     try {
       const download = await this.prisma.download.update({
         where: { id },
@@ -208,16 +228,35 @@ export class DownloadsService {
     }
   }
 
+  private async assertBannerImageReference(bannerImageId: string) {
+    const media = await this.prisma.media.findUnique({
+      where: { id: bannerImageId },
+      select: { id: true, type: true },
+    });
+    if (!media) {
+      throw new BadRequestException(
+        'Banner image must reference an existing uploaded media item',
+      );
+    }
+    if (media.type !== MediaType.IMAGE) {
+      throw new BadRequestException(
+        `A download banner must be an image; the selected item is a ${media.type.toLowerCase()}.`,
+      );
+    }
+  }
+
   private auditSnapshot(download: {
     slug: string;
     title: string;
     fileId: string;
+    bannerImageId: string | null;
     isPublished: boolean;
   }) {
     return {
       slug: download.slug,
       title: download.title,
       fileId: download.fileId,
+      bannerImageId: download.bannerImageId,
       isPublished: download.isPublished,
     };
   }
