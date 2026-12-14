@@ -1,14 +1,14 @@
 import { GraduationCap, PlayCircle } from "lucide-react";
 import { getSiteSettings } from "@/lib/api/site-settings";
-import { ExternalLink } from "../ui/external-link";
+import { SiteLink } from "../ui/site-link";
 import { RevealGroup } from "../ui/reveal";
 import { buttonStyles } from "../ui/button";
 
-// Learning Hub and TCM TV are both real, client-approved external
-// destinations (see SiteSettings.learningHubUrl / tcmTvUrl) — paired into
-// one section rather than two near-identical full-width bands. Either card
-// shows "Coming Soon" if its URL hasn't been set yet, same honesty rule as
-// the rest of the homepage: never invent a destination.
+// Learning Hub and TCM TV are configured in Admin → Settings → External Links,
+// where the value may be a destination off this site or a route on it — paired
+// into one section rather than two near-identical full-width bands. Either card
+// shows "Coming Soon" if its URL hasn't been set yet, same honesty rule as the
+// rest of the homepage: never invent a destination.
 export async function ExternalResources() {
   const settings = await getSiteSettings();
 
@@ -25,13 +25,13 @@ export async function ExternalResources() {
             </p>
           </div>
           {settings.learningHubUrl ? (
-            <ExternalLink
+            <SiteLink
               href={settings.learningHubUrl}
               showIcon={false}
               className={buttonStyles({ variant: "primary" })}
             >
               Visit Learning Hub
-            </ExternalLink>
+            </SiteLink>
           ) : (
             <span className="rounded-sm border border-stone-200 px-5 py-2.5 text-sm font-medium text-stone-500">
               Coming Soon
@@ -49,9 +49,9 @@ export async function ExternalResources() {
             </p>
           </div>
           {settings.tcmTvUrl ? (
-            <ExternalLink href={settings.tcmTvUrl} showIcon={false} className={buttonStyles({ variant: "primary" })}>
+            <SiteLink href={settings.tcmTvUrl} showIcon={false} className={buttonStyles({ variant: "primary" })}>
               Watch on TCM TV
-            </ExternalLink>
+            </SiteLink>
           ) : (
             <span className="rounded-sm border border-stone-200 px-5 py-2.5 text-sm font-medium text-stone-500">
               Coming Soon

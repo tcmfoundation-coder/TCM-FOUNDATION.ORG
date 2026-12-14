@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { getSiteSettings } from "@/lib/api/site-settings";
+import { isOnSitePath } from "@/lib/site-link";
 import { buttonStyles } from "./ui/button";
 import { HeaderBar } from "./ui/header-bar";
 import { Magnetic } from "./ui/magnetic";
@@ -23,8 +24,12 @@ export async function SiteHeader() {
 
   const navItems: NavItem[] = [
     ...NAV_ITEMS,
-    ...(settings.learningHubUrl ? [{ href: settings.learningHubUrl, label: "Learning Hub", external: true }] : []),
-    ...(settings.tcmTvUrl ? [{ href: settings.tcmTvUrl, label: "TCM TV", external: true }] : []),
+    ...(settings.learningHubUrl
+      ? [{ href: settings.learningHubUrl, label: "Learning Hub", external: !isOnSitePath(settings.learningHubUrl) }]
+      : []),
+    ...(settings.tcmTvUrl
+      ? [{ href: settings.tcmTvUrl, label: "TCM TV", external: !isOnSitePath(settings.tcmTvUrl) }]
+      : []),
   ];
 
   return (

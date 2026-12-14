@@ -3,9 +3,18 @@ import {
   IsObject,
   IsOptional,
   IsString,
-  IsUrl,
+  Matches,
   MaxLength,
 } from 'class-validator';
+
+// An External Links value is either a destination off this site or a route on
+// it (`/resources/downloads`), so a foundation with no payment processor yet
+// can still point Donate somewhere real instead of showing "Coming Soon".
+// `//host` is rejected: it starts with a slash but resolves to another domain.
+// The web side mirrors this rule in apps/web/src/lib/site-link.ts to decide
+// whether the rendered link stays in the same tab. 2048 is the length @IsUrl
+// defaulted to, kept here so an over-long value is still refused.
+const SITE_OR_EXTERNAL_HREF = /^(\/(?!\/)[^\s]+|https?:\/\/[^\s]+)$/i;
 
 // Every field is optional and independently nullable — a PATCH only
 // touches the keys it actually sends (see SiteSettingsService.update),
@@ -36,15 +45,27 @@ export class UpdateSiteSettingsDto {
   brandTokens?: Record<string, unknown> | null;
 
   @IsOptional()
-  @IsUrl({ require_protocol: true })
+  @MaxLength(2048)
+  @Matches(SITE_OR_EXTERNAL_HREF, {
+    message:
+      'TCM TV must be a full URL (https://…) or an on-site path starting with /',
+  })
   tcmTvUrl?: string | null;
 
   @IsOptional()
-  @IsUrl({ require_protocol: true })
+  @MaxLength(2048)
+  @Matches(SITE_OR_EXTERNAL_HREF, {
+    message:
+      'Learning Hub must be a full URL (https://…) or an on-site path starting with /',
+  })
   learningHubUrl?: string | null;
 
   @IsOptional()
-  @IsUrl({ require_protocol: true })
+  @MaxLength(2048)
+  @Matches(SITE_OR_EXTERNAL_HREF, {
+    message:
+      'Donate must be a full URL (https://…) or an on-site path starting with /',
+  })
   donateUrl?: string | null;
 
   @IsOptional()
@@ -60,4 +81,22 @@ export class UpdateSiteSettingsDto {
   @IsString()
   @MaxLength(500)
   tagline?: string | null;
+
+  // About-page editorial copy. Multi-paragraph: the About page splits each
+  // value on blank lines, so an admin writes paragraphs the same way they
+  // would in any text box.
+  @IsOptional()
+  @IsString()
+  @MaxLength(600)
+  aboutVision?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1200)
+  aboutMission?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(6000)
+  aboutHistory?: string | null;
 }

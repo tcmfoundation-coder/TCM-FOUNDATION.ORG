@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CookieSettingsLink } from "./cookie-settings-link";
 import { Mail, Phone } from "lucide-react";
 import { getSiteSettings } from "@/lib/api/site-settings";
+import { isOnSitePath } from "@/lib/site-link";
 import { getSocialLinks } from "@/lib/api/social-links";
 import { ExternalLink } from "./ui/external-link";
 import { SocialIcon } from "./ui/social-icon";
@@ -49,8 +50,12 @@ export async function SiteFooter() {
 
   const quickLinks = [
     ...QUICK_LINKS,
-    ...(settings.learningHubUrl ? [{ href: settings.learningHubUrl, label: "Learning Hub", external: true }] : []),
-    ...(settings.tcmTvUrl ? [{ href: settings.tcmTvUrl, label: "TCM TV", external: true }] : []),
+    ...(settings.learningHubUrl
+      ? [{ href: settings.learningHubUrl, label: "Learning Hub", external: !isOnSitePath(settings.learningHubUrl) }]
+      : []),
+    ...(settings.tcmTvUrl
+      ? [{ href: settings.tcmTvUrl, label: "TCM TV", external: !isOnSitePath(settings.tcmTvUrl) }]
+      : []),
   ];
 
   return (

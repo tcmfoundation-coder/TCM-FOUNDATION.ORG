@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Heart } from "lucide-react";
 import { getSiteSettings } from "@/lib/api/site-settings";
-import { ExternalLink } from "@/components/ui/external-link";
+import { SiteLink } from "@/components/ui/site-link";
 import { DonateVerse } from "@/components/content/donate-verse";
 import { buttonStyles } from "@/components/ui/button";
 import { Magnetic } from "@/components/ui/magnetic";
@@ -74,9 +74,9 @@ export default async function GetInvolvedPage() {
           <div>
             {settings.donateUrl ? (
               <Magnetic>
-                <ExternalLink href={settings.donateUrl} showIcon={false} className={buttonStyles({ variant: "primary" })}>
+                <SiteLink href={settings.donateUrl} showIcon={false} className={buttonStyles({ variant: "primary" })}>
                   Donate Now
-                </ExternalLink>
+                </SiteLink>
               </Magnetic>
             ) : (
               <span className="rounded-sm border border-stone-200 px-5 py-2.5 text-sm font-medium text-stone-500">
