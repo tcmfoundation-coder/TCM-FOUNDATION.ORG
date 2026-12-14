@@ -73,7 +73,7 @@ export function LoginForm({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5 md:gap-6">
       {status === "error" && <Alert variant="error">{errorMessage}</Alert>}
       {status === "session-expired" && <Alert variant="info">Your session expired. Please sign in again.</Alert>}
 
