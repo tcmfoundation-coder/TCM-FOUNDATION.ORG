@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Loader2 } from "lucide-react";
@@ -13,6 +13,7 @@ import { Alert } from "../ui/alert";
 import { getSiteSettings, updateSiteSettings, type SiteSettings } from "@/lib/api/site-settings";
 import { isOnSitePath } from "@/lib/site-link";
 import { ApiError } from "@/lib/api-client";
+import { HeroImagesField, HERO_IMAGE_LIMIT } from "./hero-images-field";
 
 // The five Advanced Configuration fields have no fixed shape (nothing on
 // the public site reads them yet — see lib/api/site-settings.ts) so the
@@ -60,6 +61,14 @@ const settingsSchema = z.object({
   aboutVision: z.string().max(600, "Keep the vision under 600 characters").optional(),
   aboutMission: z.string().max(1200, "Keep the mission under 1200 characters").optional(),
   aboutHistory: z.string().max(6000, "Keep the story under 6000 characters").optional(),
+  heroImages: z
+    .array(
+      z.object({
+        url: z.string().min(1),
+        alt: z.string().max(300, "Keep alt text under 300 characters"),
+      }),
+    )
+    .max(HERO_IMAGE_LIMIT, `Up to ${HERO_IMAGE_LIMIT} hero images`),
   navigation: jsonObjectField,
   footer: jsonObjectField,
   newsletterConfig: jsonObjectField,
@@ -94,6 +103,7 @@ function toFormValues(settings: SiteSettings): FormData {
     aboutVision: settings.aboutVision ?? "",
     aboutMission: settings.aboutMission ?? "",
     aboutHistory: settings.aboutHistory ?? "",
+    heroImages: settings.heroImages ?? [],
     navigation: toJsonText(settings.navigation),
     footer: toJsonText(settings.footer),
     newsletterConfig: toJsonText(settings.newsletterConfig),
@@ -113,6 +123,7 @@ export function SettingsPage() {
     register,
     handleSubmit,
     reset,
+    control,
     formState: { errors, isDirty },
   } = useForm<FormData>({ resolver: zodResolver(settingsSchema) });
 
@@ -152,6 +163,7 @@ export function SettingsPage() {
         aboutVision: data.aboutVision || null,
         aboutMission: data.aboutMission || null,
         aboutHistory: data.aboutHistory || null,
+        heroImages: data.heroImages.length > 0 ? data.heroImages : null,
         navigation: parseJsonField(data.navigation),
         footer: parseJsonField(data.footer),
         newsletterConfig: parseJsonField(data.newsletterConfig),
@@ -190,6 +202,20 @@ export function SettingsPage() {
         <Input label="Tagline" error={errors.tagline?.message} {...register("tagline")} />
         <Input label="Contact Email" type="email" error={errors.contactEmail?.message} {...register("contactEmail")} />
         <Input label="Contact Phone" error={errors.contactPhone?.message} {...register("contactPhone")} />
+      </SettingsSection>
+
+      <SettingsSection title="Home Hero">
+        <Controller
+          control={control}
+          name="heroImages"
+          render={({ field, fieldState }) => (
+            <HeroImagesField
+              value={field.value ?? []}
+              onChange={field.onChange}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
       </SettingsSection>
 
       <SettingsSection

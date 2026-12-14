@@ -26,6 +26,7 @@ describe('SiteSettingsService', () => {
         newsletterConfig: null,
         tcmHubPopup: null,
         brandTokens: null,
+        heroImages: null,
         tcmTvUrl: null,
         learningHubUrl: null,
         donateUrl: null,
@@ -168,6 +169,48 @@ describe('SiteSettingsService', () => {
       const call = prisma.siteSettings.upsert.mock.calls[0][0];
       expect(call.update).toEqual({ tagline: 'Only tagline' });
       expect('contactEmail' in call.update).toBe(false);
+    });
+
+    it('stores and returns the ordered hero image list', async () => {
+      const heroImages = [
+        {
+          url: 'https://res.cloudinary.com/demo/image/upload/a.jpg',
+          alt: 'First',
+        },
+        {
+          url: 'https://res.cloudinary.com/demo/image/upload/b.jpg',
+          alt: 'Second',
+        },
+      ];
+      prisma.siteSettings.findUnique.mockResolvedValue(null);
+      prisma.siteSettings.upsert.mockResolvedValue({
+        id: 'singleton',
+        navigation: null,
+        footer: null,
+        newsletterConfig: null,
+        tcmHubPopup: null,
+        brandTokens: null,
+        heroImages,
+        tcmTvUrl: null,
+        learningHubUrl: null,
+        donateUrl: null,
+        contactEmail: null,
+        contactPhone: null,
+        tagline: null,
+        updatedAt: new Date(),
+      });
+
+      const result = await service.update({ heroImages }, 'actor-1');
+
+      expect(result.heroImages).toEqual(heroImages);
+      expect(prisma.siteSettings.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ update: { heroImages } }),
+      );
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          after: expect.objectContaining({ heroImages }),
+        }),
+      );
     });
   });
 });

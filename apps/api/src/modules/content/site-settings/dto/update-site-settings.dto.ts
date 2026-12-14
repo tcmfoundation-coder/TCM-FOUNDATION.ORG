@@ -1,10 +1,14 @@
+import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsEmail,
   IsObject,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
 
 // An External Links value is either a destination off this site or a route on
@@ -15,6 +19,28 @@ import {
 // whether the rendered link stays in the same tab. 2048 is the length @IsUrl
 // defaulted to, kept here so an over-long value is still refused.
 const SITE_OR_EXTERNAL_HREF = /^(\/(?!\/)[^\s]+|https?:\/\/[^\s]+)$/i;
+
+const HERO_IMAGE_LIMIT = 10;
+
+// One homepage hero slide. The URL is the public delivery address of an
+// uploaded image (MediaPicker stores the PUBLIC Cloudinary secureUrl), but
+// the same site-or-external rule as the link fields applies so a bad paste
+// is refused at the boundary. `alt` is carried along from the Media Library
+// record; the hero renders the photo as a decorative background, so the text
+// is never shown, but keeping it makes the stored slide self-describing.
+export class HeroImageDto {
+  @IsString()
+  @MaxLength(2048)
+  @Matches(SITE_OR_EXTERNAL_HREF, {
+    message:
+      'Hero image must be a full URL (https://…) or an on-site path starting with /',
+  })
+  url?: string;
+
+  @IsString()
+  @MaxLength(300)
+  alt?: string;
+}
 
 // Every field is optional and independently nullable — a PATCH only
 // touches the keys it actually sends (see SiteSettingsService.update),
@@ -43,6 +69,15 @@ export class UpdateSiteSettingsDto {
   @IsOptional()
   @IsObject()
   brandTokens?: Record<string, unknown> | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(HERO_IMAGE_LIMIT, {
+    message: `Up to ${HERO_IMAGE_LIMIT} hero images`,
+  })
+  @ValidateNested({ each: true })
+  @Type(() => HeroImageDto)
+  heroImages?: HeroImageDto[] | null;
 
   @IsOptional()
   @MaxLength(2048)

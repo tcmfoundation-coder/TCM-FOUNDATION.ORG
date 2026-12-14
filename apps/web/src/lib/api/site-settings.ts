@@ -1,11 +1,17 @@
 import { apiClient } from "../api-client";
 
+export interface HeroImage {
+  url: string;
+  alt: string;
+}
+
 export interface SiteSettings {
   navigation: unknown;
   footer: unknown;
   newsletterConfig: unknown;
   tcmHubPopup: unknown;
   brandTokens: unknown;
+  heroImages: HeroImage[] | null;
   tcmTvUrl: string | null;
   learningHubUrl: string | null;
   donateUrl: string | null;
@@ -37,6 +43,7 @@ export interface UpdateSiteSettingsInput {
   newsletterConfig?: Record<string, unknown> | null;
   tcmHubPopup?: Record<string, unknown> | null;
   brandTokens?: Record<string, unknown> | null;
+  heroImages?: HeroImage[] | null;
   aboutVision?: string | null;
   aboutMission?: string | null;
   aboutHistory?: string | null;

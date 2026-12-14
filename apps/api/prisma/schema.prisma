@@ -385,6 +385,9 @@ model SiteSettings {
   newsletterConfig Json?
   tcmHubPopup      Json?
   brandTokens      Json?
+  // Ordered list of homepage hero slides: [{ url, alt }]. Null/empty falls back
+  // to the default curated photograph in the web hero.
+  heroImages       Json?
   tcmTvUrl         String?
   learningHubUrl   String?
   donateUrl        String?

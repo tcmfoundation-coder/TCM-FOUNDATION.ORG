@@ -65,6 +65,7 @@ export class SiteSettingsService {
       newsletterConfig: Prisma.JsonValue;
       tcmHubPopup: Prisma.JsonValue;
       brandTokens: Prisma.JsonValue;
+      heroImages: Prisma.JsonValue;
       tcmTvUrl: string | null;
       learningHubUrl: string | null;
       donateUrl: string | null;
@@ -82,6 +83,7 @@ export class SiteSettingsService {
       newsletterConfig: settings?.newsletterConfig ?? null,
       tcmHubPopup: settings?.tcmHubPopup ?? null,
       brandTokens: settings?.brandTokens ?? null,
+      heroImages: settings?.heroImages ?? null,
       tcmTvUrl: settings?.tcmTvUrl ?? null,
       learningHubUrl: settings?.learningHubUrl ?? null,
       donateUrl: settings?.donateUrl ?? null,
@@ -103,6 +105,7 @@ export class SiteSettingsService {
       newsletterConfig: Prisma.JsonValue;
       tcmHubPopup: Prisma.JsonValue;
       brandTokens: Prisma.JsonValue;
+      heroImages: Prisma.JsonValue;
       tcmTvUrl: string | null;
       learningHubUrl: string | null;
       donateUrl: string | null;
@@ -121,6 +124,7 @@ export class SiteSettingsService {
       newsletterConfig: settings.newsletterConfig,
       tcmHubPopup: settings.tcmHubPopup,
       brandTokens: settings.brandTokens,
+      heroImages: settings.heroImages,
       tcmTvUrl: settings.tcmTvUrl,
       learningHubUrl: settings.learningHubUrl,
       donateUrl: settings.donateUrl,
