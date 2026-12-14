@@ -3,26 +3,28 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { RevealGroup } from "../ui/reveal";
 import { listPrograms } from "@/lib/api/programs";
+import { getSiteSettings } from "@/lib/api/site-settings";
 
 /**
  * Headline/eyebrow/CTA copy is the client's own direction from the design
- * brief, used verbatim. The explanatory body paragraph is organizational
- * content (mission/vision/history) TCM hasn't supplied yet — still shown as a
- * clearly labelled placeholder rather than invented copy.
- *
- * The warmth here comes from a real photograph of TCM's own community rather
- * than from writing something the client has not said. When the mission text
- * arrives it drops into the same slot; nothing about the layout assumes the
- * placeholder.
+ * brief, used verbatim. The body paragraph is the mission statement authored in
+ * Admin → Settings → About Page: its opening paragraph, so the section stays a
+ * lead rather than a wall of text. With no statement saved the paragraph is
+ * omitted entirely — the layout never reserves a slot for copy that does not
+ * exist yet.
  */
 export async function Mission() {
   // Real TCM photography already in the CMS. Falls back to the geometric motif
   // if none has been uploaded, so the section never depends on it.
-  const programs = await listPrograms({ take: 10 });
+  const [programs, settings] = await Promise.all([
+    listPrograms({ take: 10 }),
+    getSiteSettings(),
+  ]);
   const image =
     programs.items.flatMap((program) => program.galleryMedia)[0] ??
     programs.items.find((program) => program.heroImage)?.heroImage ??
     null;
+  const lead = (settings.aboutMission || "").split(/\n\s*\n/)[0]?.trim();
 
   return (
     <section className="mx-auto max-w-6xl px-6 py-16 md:py-24">
@@ -32,14 +34,7 @@ export async function Mission() {
           <h2 className="font-display text-3xl font-medium tracking-tight text-stone-900 md:text-4xl">
             Building a future where every Muslim woman can thrive.
           </h2>
-          {/* Editorial "in progress" treatment rather than a dashed debug box —
-              a quiet pull-quote rule rather than a placeholder callout — so the
-              section still reads as considered even while the real copy is
-              pending. Swapping this paragraph for the confirmed mission text
-              needs no other change to the section. */}
-          <p className="border-l-2 border-brand-200 pl-4 text-sm italic leading-relaxed text-stone-500">
-            TCM Foundation&apos;s full mission, vision, and history are being finalized and will appear here.
-          </p>
+          {lead ? <p className="leading-relaxed text-stone-600">{lead}</p> : null}
           <Link
             href="/about"
             className="group inline-flex w-fit items-center gap-1.5 rounded-sm py-1 text-sm font-medium text-brand-700 hover:text-brand-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
