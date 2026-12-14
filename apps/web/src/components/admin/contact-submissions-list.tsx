@@ -9,6 +9,7 @@ import { ContactSubmissionDetail } from "./contact-submission-detail";
 import { ErrorState } from "../ui/error-state";
 import { ListHeader } from "./list-header";
 import { ClientPagination } from "./client-pagination";
+import { RowActionsMenu } from "./row-actions-menu";
 import { listContactSubmissions, type ContactSubmission } from "@/lib/api/contact";
 import { sortRows } from "@/lib/table-sort";
 
@@ -163,9 +164,10 @@ export function ContactSubmissionsList() {
                 : undefined
             }
             rowActions={(item) => (
-              <Button variant="ghost" size="sm" onClick={() => handleView(item)}>
-                View message
-              </Button>
+              <RowActionsMenu
+                label={`Actions for message from ${item.name}`}
+                items={[{ label: "View message", onSelect: () => handleView(item) }]}
+              />
             )}
           />
 

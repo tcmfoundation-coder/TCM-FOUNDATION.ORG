@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Upload, Edit, Trash2, Eye, Download, FileText, Video, ImageOff } from "lucide-react";
+import { Upload, FileText, Video, ImageOff } from "lucide-react";
 import { Button } from "../ui/button";
 import { DataTable, Column } from "./data-table";
 import { SearchFilterBar } from "./search-filter-bar";
@@ -9,7 +9,7 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { ErrorState } from "../ui/error-state";
 import { Modal } from "../ui/modal";
 import { ListHeader } from "./list-header";
-import { RowAction } from "./row-action";
+import { RowActionsMenu } from "./row-actions-menu";
 import { showToast } from "../ui/toast";
 import { MediaUploadForm } from "./media-upload-form";
 import { MediaEditForm } from "./media-edit-form";
@@ -326,17 +326,15 @@ export function MediaList() {
           )
         }
         rowActions={(item) => (
-          <>
-            <RowAction icon={Eye} label={`Open ${item.altText} in a new tab`} onClick={() => handleView(item)} />
-            <RowAction icon={Download} label={`Download ${item.altText}`} onClick={() => handleDownload(item)} />
-            <RowAction icon={Edit} label={`Edit alt text for ${item.altText}`} onClick={() => handleEdit(item)} />
-            <RowAction
-              icon={Trash2}
-              variant="danger"
-              label={`Delete ${item.altText}`}
-              onClick={() => setDeleteDialog({ open: true, item })}
-            />
-          </>
+          <RowActionsMenu
+            label={`Actions for ${item.altText}`}
+            items={[
+              { label: "View", onSelect: () => handleView(item) },
+              { label: "Download", onSelect: () => handleDownload(item) },
+              { label: "Edit alt text", onSelect: () => handleEdit(item) },
+              { label: "Delete", tone: "danger", onSelect: () => setDeleteDialog({ open: true, item }) },
+            ]}
+          />
         )}
       />
 

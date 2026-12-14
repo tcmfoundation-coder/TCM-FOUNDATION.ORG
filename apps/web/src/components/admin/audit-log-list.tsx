@@ -8,6 +8,7 @@ import { Button } from "../ui/button";
 import { Modal } from "../ui/modal";
 import { ErrorState } from "../ui/error-state";
 import { ListHeader } from "./list-header";
+import { RowActionsMenu } from "./row-actions-menu";
 import { AuditLogDetail } from "./audit-log-detail";
 import { sortRows } from "@/lib/table-sort";
 import {
@@ -253,9 +254,10 @@ export function AuditLogList() {
               ) : undefined
             }
             rowActions={(item) => (
-              <Button variant="ghost" size="sm" onClick={() => handleView(item)}>
-                View details
-              </Button>
+              <RowActionsMenu
+                label={`Actions for ${AUDIT_ACTION_LABELS[item.action] ?? item.action} on ${item.entityType}`}
+                items={[{ label: "View details", onSelect: () => handleView(item) }]}
+              />
             )}
           />
         </>

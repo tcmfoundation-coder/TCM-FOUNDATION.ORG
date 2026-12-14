@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Edit, Eye, Trash2, Power, PowerOff } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { Modal } from "../ui/modal";
@@ -12,7 +12,7 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { ProgramForm } from "./program-form";
 import { ErrorState } from "../ui/error-state";
 import { ListHeader } from "./list-header";
-import { RowAction } from "./row-action";
+import { RowActionsMenu } from "./row-actions-menu";
 import { ClientPagination } from "./client-pagination";
 import { showToast } from "../ui/toast";
 import {
@@ -296,21 +296,18 @@ export function ProgramsList() {
             : undefined
         }
         rowActions={(program) => (
-          <>
-            <RowAction icon={Eye} label={`View ${program.title} on the site`} onClick={() => handleView(program)} />
-            <RowAction icon={Edit} label={`Edit ${program.title}`} onClick={() => handleEdit(program)} />
-            <RowAction
-              icon={program.isPublished ? PowerOff : Power}
-              label={program.isPublished ? `Unpublish ${program.title}` : `Publish ${program.title}`}
-              onClick={() => setPublishDialog({ open: true, program, publish: !program.isPublished })}
-            />
-            <RowAction
-              icon={Trash2}
-              variant="danger"
-              label={`Delete ${program.title}`}
-              onClick={() => setDeleteDialog({ open: true, program })}
-            />
-          </>
+          <RowActionsMenu
+            label={`Actions for “${program.title}”`}
+            items={[
+              { label: "View on site", onSelect: () => handleView(program) },
+              { label: "Edit", onSelect: () => handleEdit(program) },
+              {
+                label: program.isPublished ? "Unpublish" : "Publish",
+                onSelect: () => setPublishDialog({ open: true, program, publish: !program.isPublished }),
+              },
+              { label: "Delete", tone: "danger", onSelect: () => setDeleteDialog({ open: true, program }) },
+            ]}
+          />
         )}
       />
 

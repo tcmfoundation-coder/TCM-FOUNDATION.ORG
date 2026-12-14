@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Edit, Trash2, ClipboardList } from "lucide-react";
+import { Plus, ClipboardList } from "lucide-react";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Modal } from "../ui/modal";
 import { ErrorState } from "../ui/error-state";
 import { DataTable, type Column } from "./data-table";
 import { ConfirmDialog } from "./confirm-dialog";
-import { RowAction } from "./row-action";
+import { RowActionsMenu } from "./row-actions-menu";
 import { showToast } from "../ui/toast";
 import { ApplicationFieldForm } from "./application-field-form";
 import {
@@ -203,15 +203,13 @@ export function ApplicationFieldsManager({ callForApplicationId }: { callForAppl
             </Button>
           }
           rowActions={(field) => (
-            <>
-              <RowAction icon={Edit} label={`Edit ${field.label}`} onClick={() => handleEdit(field)} />
-              <RowAction
-                icon={Trash2}
-                variant="danger"
-                label={`Delete ${field.label}`}
-                onClick={() => setDeleteDialog({ open: true, field })}
-              />
-            </>
+            <RowActionsMenu
+              label={`Actions for “${field.label}”`}
+              items={[
+                { label: "Edit", onSelect: () => handleEdit(field) },
+                { label: "Delete", tone: "danger", onSelect: () => setDeleteDialog({ open: true, field }) },
+              ]}
+            />
           )}
         />
       )}

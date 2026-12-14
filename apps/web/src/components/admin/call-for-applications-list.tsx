@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Edit, Eye, ListChecks, ClipboardList, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "../ui/button";
 import { Modal } from "../ui/modal";
 import { DataTable, type Column } from "./data-table";
@@ -11,7 +11,7 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { CallForApplicationForm } from "./call-for-application-form";
 import { ErrorState } from "../ui/error-state";
 import { ListHeader } from "./list-header";
-import { RowAction } from "./row-action";
+import { RowActionsMenu } from "./row-actions-menu";
 import { StatusBadge } from "./status";
 import { showToast } from "../ui/toast";
 import {
@@ -217,30 +217,19 @@ export function CallForApplicationsList() {
           </Button>
         }
         rowActions={(campaign) => (
-          <>
-            <RowAction
-              icon={Eye}
-              label={`Preview “${campaign.title}” on the public site`}
-              onClick={() => handleView(campaign)}
-            />
-            <RowAction icon={Edit} label={`Edit “${campaign.title}”`} onClick={() => handleEdit(campaign)} />
-            <RowAction
-              icon={ListChecks}
-              label={`Manage the application fields for “${campaign.title}”`}
-              onClick={() => router.push(`/admin/applications/${campaign.id}/fields`)}
-            />
-            <RowAction
-              icon={ClipboardList}
-              label={`View submissions for “${campaign.title}”`}
-              onClick={() => router.push(`/admin/applications/${campaign.id}/submissions`)}
-            />
-            <RowAction
-              icon={Trash2}
-              label={`Delete “${campaign.title}”`}
-              variant="danger"
-              onClick={() => setDeleteDialog({ open: true, campaign })}
-            />
-          </>
+          <RowActionsMenu
+            label={`Actions for “${campaign.title}”`}
+            items={[
+              { label: "View on site", onSelect: () => handleView(campaign) },
+              { label: "Edit", onSelect: () => handleEdit(campaign) },
+              { label: "Manage fields", onSelect: () => router.push(`/admin/applications/${campaign.id}/fields`) },
+              {
+                label: "View submissions",
+                onSelect: () => router.push(`/admin/applications/${campaign.id}/submissions`),
+              },
+              { label: "Delete", tone: "danger", onSelect: () => setDeleteDialog({ open: true, campaign }) },
+            ]}
+          />
         )}
       />
 

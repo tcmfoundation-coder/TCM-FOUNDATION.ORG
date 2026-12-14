@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Eye } from "lucide-react";
 import { DataTable, Column } from "./data-table";
 import { SearchFilterBar } from "./search-filter-bar";
 import { Button } from "../ui/button";
@@ -9,7 +8,7 @@ import { Modal } from "../ui/modal";
 import { SupportRequestDetail } from "./support-request-detail";
 import { ErrorState } from "../ui/error-state";
 import { ListHeader } from "./list-header";
-import { RowAction } from "./row-action";
+import { RowActionsMenu } from "./row-actions-menu";
 import { StatusBadge } from "./status";
 import { ClientPagination } from "./client-pagination";
 import { showToast } from "../ui/toast";
@@ -242,7 +241,10 @@ export function SupportRequestsList() {
                 : undefined
             }
             rowActions={(item) => (
-              <RowAction icon={Eye} label={`View request from ${item.requesterName}`} onClick={() => handleView(item)} />
+              <RowActionsMenu
+                label={`Actions for request from ${item.requesterName}`}
+                items={[{ label: "View", onSelect: () => handleView(item) }]}
+              />
             )}
           />
 

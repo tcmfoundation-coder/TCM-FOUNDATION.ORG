@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, Pencil, Plus, Power, PowerOff, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "../ui/button";
 import { Magnetic } from "../ui/magnetic";
 import { Modal } from "../ui/modal";
@@ -11,7 +11,7 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { ErrorState } from "../ui/error-state";
 import { ClientPagination } from "./client-pagination";
 import { ListHeader } from "./list-header";
-import { RowAction } from "./row-action";
+import { RowActionsMenu, type RowActionItem } from "./row-actions-menu";
 import { showToast } from "../ui/toast";
 import { ApiError } from "@/lib/api-client";
 import { sortRows } from "@/lib/table-sort";
@@ -318,41 +318,31 @@ export function ContentList<T>({
                 ? `Showing ${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, filteredItems.length)} of ${filteredItems.length}`
                 : undefined
             }
-            rowActions={(item) => (
-              <>
-                {onView && canView?.(item) !== false && (
-                  <RowAction
-                    icon={Eye}
-                    label={`View ${nameRow(item)}`}
-                    onClick={() => onView(item)}
-                  />
-                )}
-                <RowAction icon={Pencil} label={`Edit ${nameRow(item)}`} onClick={() => handleEdit(item)} />
-                {canPublish && (
-                  <RowAction
-                    icon={(item as { isPublished?: boolean }).isPublished ? PowerOff : Power}
-                    label={
-                      (item as { isPublished?: boolean }).isPublished
-                        ? `Move to draft`
-                        : `Publish`
-                    }
-                    onClick={() =>
-                      setPublishDialog({
-                        open: true,
-                        item,
-                        publish: !(item as { isPublished?: boolean }).isPublished,
-                      })
-                    }
-                  />
-                )}
-                <RowAction
-                  icon={Trash2}
-                  label={`Delete ${nameRow(item)}`}
-                  variant="danger"
-                  onClick={() => setDeleteDialog({ open: true, item })}
-                />
-              </>
-            )}
+            rowActions={(item) => {
+              const published = Boolean((item as { isPublished?: boolean }).isPublished);
+              const actions: RowActionItem[] = [];
+              if (onView && canView?.(item) !== false) {
+                actions.push({ label: "View", onSelect: () => onView(item) });
+              }
+              actions.push({ label: "Edit", onSelect: () => handleEdit(item) });
+              if (canPublish) {
+                actions.push({
+                  label: published ? "Move to draft" : "Publish",
+                  onSelect: () =>
+                    setPublishDialog({
+                      open: true,
+                      item,
+                      publish: !published,
+                    }),
+                });
+              }
+              actions.push({
+                label: "Delete",
+                tone: "danger",
+                onSelect: () => setDeleteDialog({ open: true, item }),
+              });
+              return <RowActionsMenu label={`Actions for ${nameRow(item)}`} items={actions} />;
+            }}
           />
 
           {!loading && (

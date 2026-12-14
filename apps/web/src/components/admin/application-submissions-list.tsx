@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "../ui/button";
 import { Modal } from "../ui/modal";
 import { ErrorState } from "../ui/error-state";
 import { DataTable, type Column } from "./data-table";
-import { RowAction } from "./row-action";
+import { RowActionsMenu } from "./row-actions-menu";
 import { StatusBadge } from "./status";
 import { ApplicationSubmissionDetail } from "./application-submission-detail";
 import {
@@ -156,7 +156,10 @@ export function ApplicationSubmissionsList({ callForApplicationId }: { callForAp
                 : undefined
             }
             rowActions={(item) => (
-              <RowAction icon={Eye} label={`Read the application from ${item.applicantName}`} onClick={() => handleView(item.id)} />
+              <RowActionsMenu
+                label={`Actions for application from ${item.applicantName}`}
+                items={[{ label: "View application", onSelect: () => handleView(item.id) }]}
+              />
             )}
           />
 

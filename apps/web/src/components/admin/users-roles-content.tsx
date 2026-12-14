@@ -20,6 +20,7 @@ import {
 import { ApiError } from "@/lib/api-client";
 import { Avatar, initialsFromEmail } from "./avatar";
 import { CreateStaffUserForm } from "./create-staff-user-form";
+import { RowActionsMenu, type RowActionItem } from "./row-actions-menu";
 
 const ALL_ROLES: PrivilegedRole[] = ["CONTENT_EDITOR", "ADMINISTRATOR", "SUPER_ADMINISTRATOR"];
 
@@ -159,6 +160,40 @@ export function UsersRolesContent({
             <tbody className="divide-y divide-stone-100">
               {initialUsers.map((user) => {
                 const deactivated = Boolean(user.deactivatedAt);
+                const rowBusy = Boolean(pendingAction?.startsWith(`${user.id}:`));
+                const actions: RowActionItem[] = [];
+                for (const role of assignableRoles(user)) {
+                  actions.push({
+                    label: `Grant ${roleLabel(role)}`,
+                    disabled: pendingAction !== null || deactivated,
+                    onSelect: () => void handleAssign(user.id, role),
+                  });
+                }
+                for (const r of user.roles) {
+                  const revocable = r.status === "ACTIVE" || r.status === "PENDING_MFA";
+                  if (!revocable) continue;
+                  const selfSuperAdmin = user.id === currentUserId && r.role === "SUPER_ADMINISTRATOR";
+                  actions.push({
+                    label: `Revoke ${roleLabel(r.role)}`,
+                    tone: "danger",
+                    disabled: pendingAction !== null || selfSuperAdmin,
+                    onSelect: () => void handleRevoke(user.id, r.role as PrivilegedRole),
+                  });
+                }
+                if (deactivated) {
+                  actions.push({
+                    label: "Reactivate account",
+                    disabled: pendingAction !== null,
+                    onSelect: () => void handleReactivate(user.id),
+                  });
+                } else {
+                  actions.push({
+                    label: "Deactivate account",
+                    tone: "danger",
+                    disabled: pendingAction !== null || user.id === currentUserId,
+                    onSelect: () => setDeactivateTarget(user),
+                  });
+                }
                 return (
                   <tr key={user.id} className={deactivated ? "bg-stone-50" : undefined}>
                     <td className="px-4 py-3 align-top text-stone-800">
@@ -192,90 +227,19 @@ export function UsersRolesContent({
                         <span className="text-stone-500">None</span>
                       ) : (
                         <ul className="flex flex-col gap-1.5">
-                          {user.roles.map((r) => {
-                            const selfSuperAdmin = user.id === currentUserId && r.role === "SUPER_ADMINISTRATOR";
-                            const revocable = r.status === "ACTIVE" || r.status === "PENDING_MFA";
-                            return (
-                              <li key={r.role} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-                                <span className="text-stone-800">{roleLabel(r.role)}</span>
-                                <StatusBadge status={r.status} />
-                                {canManage && revocable && (
-                                  <Button
-                                    variant="outline-danger"
-                                    size="sm"
-                                    disabled={pendingAction !== null || selfSuperAdmin}
-                                    aria-label={
-                                      selfSuperAdmin
-                                        ? `Revoke ${roleLabel(r.role)} — you can't revoke your own Super Administrator role`
-                                        : `Revoke ${roleLabel(r.role)} from ${user.email}`
-                                    }
-                                    onClick={() => void handleRevoke(user.id, r.role as PrivilegedRole)}
-                                  >
-                                    {pendingAction === `${user.id}:${r.role}:revoke` && (
-                                      <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-                                    )}
-                                    Revoke
-                                  </Button>
-                                )}
-                              </li>
-                            );
-                          })}
+                          {user.roles.map((r) => (
+                            <li key={r.role} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                              <span className="text-stone-800">{roleLabel(r.role)}</span>
+                              <StatusBadge status={r.status} />
+                            </li>
+                          ))}
                         </ul>
                       )}
                     </td>
                     {canManage && (
                       <td className="px-4 py-3 align-top">
-                        <div className="flex flex-col gap-3">
-                          {assignableRoles(user).length > 0 && (
-                            <div className="flex flex-wrap gap-2">
-                              {assignableRoles(user).map((role) => (
-                                <Button
-                                  key={role}
-                                  variant="secondary"
-                                  size="sm"
-                                  disabled={pendingAction !== null || deactivated}
-                                  aria-label={`Grant ${roleLabel(role)} to ${user.email}`}
-                                  onClick={() => void handleAssign(user.id, role)}
-                                >
-                                  {pendingAction === `${user.id}:${role}:assign` ? (
-                                    <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-                                  ) : (
-                                    <Plus aria-hidden="true" className="size-3.5" />
-                                  )}
-                                  {roleLabel(role)}
-                                </Button>
-                              ))}
-                            </div>
-                          )}
-                          {deactivated ? (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              className="w-fit"
-                              disabled={pendingAction !== null}
-                              onClick={() => void handleReactivate(user.id)}
-                            >
-                              {pendingAction === `${user.id}:reactivate` && (
-                                <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-                              )}
-                              Reactivate account
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="outline-danger"
-                              size="sm"
-                              className="w-fit"
-                              disabled={pendingAction !== null || user.id === currentUserId}
-                              aria-label={
-                                user.id === currentUserId
-                                  ? "Deactivate account — you can't deactivate your own account"
-                                  : `Deactivate ${user.email}`
-                              }
-                              onClick={() => setDeactivateTarget(user)}
-                            >
-                              Deactivate account
-                            </Button>
-                          )}
+                        <div className="flex justify-end">
+                          <RowActionsMenu label={`Actions for ${user.email}`} items={actions} busy={rowBusy} />
                         </div>
                       </td>
                     )}

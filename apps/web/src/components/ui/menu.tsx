@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 
@@ -22,8 +23,10 @@ import type { LucideIcon } from "lucide-react";
  *   a tab stop would lengthen the tab order of the whole workspace by the size of
  *   every menu in it.
  * - The panel is absolutely positioned against the trigger's own `relative` parent, so
- *   it must not be placed inside a clipped or scrolled container. Nothing in the
- *   current surfaces is; a menu inside a table row would need anchoring instead.
+ *   it must not be placed inside a clipped or scrolled container. Set `portal` for
+ *   menus inside a table or another overflow-hidden wrapper: the panel then renders
+ *   at the end of `<body>` with fixed coordinates taken from the trigger, and closes
+ *   on scroll or resize rather than drifting away from its trigger.
  */
 function menuItems(panel: HTMLElement | null): HTMLElement[] {
   if (!panel) return [];
@@ -38,6 +41,8 @@ export function Menu({
   children,
   align = "end",
   widthClass = "w-64",
+  portal = false,
+  triggerDisabled = false,
 }: {
   /** Accessible name of the menu, announced from the trigger and the panel. */
   label: string;
@@ -49,12 +54,34 @@ export function Menu({
   children: ReactNode;
   align?: "start" | "end";
   widthClass?: string;
+  /** Render the panel in a fixed-position portal so overflow containers cannot clip it. */
+  portal?: boolean;
+  triggerDisabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [portalPosition, setPortalPosition] = useState<CSSProperties | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const uid = useId();
   const panelId = `${uid}-panel`;
+
+  function positionPortal() {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const gap = 8;
+    const panelWidth = 232;
+    const openUp = rect.bottom > window.innerHeight / 2;
+    const horizontal =
+      align === "end"
+        ? { right: Math.max(8, window.innerWidth - rect.right) }
+        : { left: Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - panelWidth - 8)) };
+    setPortalPosition(
+      openUp
+        ? { bottom: window.innerHeight - rect.top + gap, ...horizontal }
+        : { top: rect.bottom + gap, ...horizontal },
+    );
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -68,6 +95,17 @@ export function Menu({
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !portal) return;
+    const close = () => setOpen(false);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open, portal]);
 
   // Focus the first item on open: reaching a menu by keyboard means the arrow keys
   // should already work on the next keystroke, not a second press to get inside it.
@@ -106,27 +144,66 @@ export function Menu({
         break;
       case "Tab":
         // Let the page keep the focus; a menu that traps Tab is a menu you cannot leave.
+        // A portaled panel sits at the end of <body>, so hand focus back to the
+        // trigger first and let the browser's default Tab move on from there.
         setOpen(false);
+        if (portal) triggerRef.current?.focus();
         break;
     }
   }
 
+  const panel = (
+    <div
+      ref={panelRef}
+      id={panelId}
+      role="menu"
+      aria-labelledby={`${uid}-trigger`}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      // Activating anything inside a menu closes it; catching the click here keeps
+      // every MenuItem from having to remember to do it itself.
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest('[role="menuitem"]')) setOpen(false);
+      }}
+      style={portal ? (portalPosition ?? undefined) : undefined}
+      className={
+        portal
+          ? `tcm-pop-in fixed z-[70] max-h-[calc(100dvh-1rem)] max-w-[calc(100vw-1rem)] overflow-y-auto ${widthClass} rounded-sm border border-stone-200 bg-white py-2 shadow-overlay`
+          : `tcm-pop-in absolute ${
+              align === "end" ? "right-0" : "left-0"
+            } z-30 mt-2 ${widthClass} rounded-sm border border-stone-200 bg-white py-2 shadow-overlay`
+      }
+    >
+      {header}
+      <div className="flex flex-col gap-0.5 px-2 pt-1.5">{children}</div>
+    </div>
+  );
+
   return (
-    <div className="relative">
+    <div className={portal ? "inline-flex" : "relative"}>
       <button
         ref={triggerRef}
         type="button"
         id={`${uid}-trigger`}
+        disabled={triggerDisabled}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-label={label}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          if (open) {
+            setOpen(false);
+            return;
+          }
+          if (portal) positionPortal();
+          setOpen(true);
+        }}
         onKeyDown={(event) => {
           // Enter and Space activate the button itself. ArrowDown is the one key
           // that means "open it and put me inside".
           if (event.key !== "ArrowDown") return;
           event.preventDefault();
+          if (!open && portal) positionPortal();
           setOpen(true);
         }}
         className={triggerClassName}
@@ -134,27 +211,8 @@ export function Menu({
         {trigger}
       </button>
 
-      {open && (
-        <div
-          ref={panelRef}
-          id={panelId}
-          role="menu"
-          aria-labelledby={`${uid}-trigger`}
-          tabIndex={-1}
-          onKeyDown={onKeyDown}
-          // Activating anything inside a menu closes it; catching the click here keeps
-          // every MenuItem from having to remember to do it itself.
-          onClick={(event) => {
-            if ((event.target as HTMLElement).closest('[role="menuitem"]')) setOpen(false);
-          }}
-          className={`tcm-pop-in absolute ${
-            align === "end" ? "right-0" : "left-0"
-          } z-30 mt-2 ${widthClass} rounded-sm border border-stone-200 bg-white py-2 shadow-overlay`}
-        >
-          {header}
-          <div className="flex flex-col gap-0.5 px-2 pt-1.5">{children}</div>
-        </div>
-      )}
+      {open &&
+        (portal ? (portalPosition ? createPortal(panel, document.body) : null) : panel)}
     </div>
   );
 }
@@ -167,6 +225,7 @@ export function MenuItem({
   tone = "default",
   external = false,
   description,
+  disabled = false,
 }: {
   children: ReactNode;
   href?: string;
@@ -176,6 +235,7 @@ export function MenuItem({
   /** For a menu item that has somewhere to go but is not a link (a sign-out). */
   description?: string;
   external?: boolean;
+  disabled?: boolean;
 }) {
   const classes = `flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm max-md:min-h-11 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-brand-700 ${
     tone === "danger"
@@ -204,7 +264,14 @@ export function MenuItem({
   }
 
   return (
-    <button type="button" role="menuitem" tabIndex={-1} onClick={onClick} className={classes}>
+    <button
+      type="button"
+      role="menuitem"
+      tabIndex={-1}
+      disabled={disabled}
+      onClick={onClick}
+      className={`${classes} disabled:pointer-events-none disabled:opacity-50`}
+    >
       {inner}
     </button>
   );
