@@ -28,6 +28,7 @@ describe('SiteSettingsService', () => {
         brandTokens: null,
         heroImages: null,
         tcmTvUrl: null,
+        tcmTvVideoUrl: null,
         learningHubUrl: null,
         donateUrl: null,
         contactEmail: null,
@@ -48,6 +49,7 @@ describe('SiteSettingsService', () => {
         tcmHubPopup: null,
         brandTokens: null,
         tcmTvUrl: 'https://youtube.com/@example',
+        tcmTvVideoUrl: 'https://www.youtube.com/watch?v=abcDEF12345',
         learningHubUrl: null,
         donateUrl: null,
         contactEmail: 'hello@example.com',
@@ -57,6 +59,9 @@ describe('SiteSettingsService', () => {
       });
       const result = await service.getPublic();
       expect(result.tcmTvUrl).toBe('https://youtube.com/@example');
+      expect(result.tcmTvVideoUrl).toBe(
+        'https://www.youtube.com/watch?v=abcDEF12345',
+      );
       expect(result.contactEmail).toBe('hello@example.com');
       expect(result.tagline).toBe('Empowering women');
     });
@@ -209,6 +214,40 @@ describe('SiteSettingsService', () => {
       expect(audit.record).toHaveBeenCalledWith(
         expect.objectContaining({
           after: expect.objectContaining({ heroImages }),
+        }),
+      );
+    });
+
+    it('stores the TCM TV preview video URL alongside the channel URL', async () => {
+      const tcmTvVideoUrl = 'https://www.youtube.com/watch?v=abcDEF12345';
+      prisma.siteSettings.findUnique.mockResolvedValue(null);
+      prisma.siteSettings.upsert.mockResolvedValue({
+        id: 'singleton',
+        navigation: null,
+        footer: null,
+        newsletterConfig: null,
+        tcmHubPopup: null,
+        brandTokens: null,
+        heroImages: null,
+        tcmTvUrl: 'https://www.youtube.com/@thecorporatemuslimah',
+        tcmTvVideoUrl,
+        learningHubUrl: null,
+        donateUrl: null,
+        contactEmail: null,
+        contactPhone: null,
+        tagline: null,
+        updatedAt: new Date(),
+      });
+
+      const result = await service.update({ tcmTvVideoUrl }, 'actor-1');
+
+      expect(result.tcmTvVideoUrl).toBe(tcmTvVideoUrl);
+      expect(prisma.siteSettings.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ update: { tcmTvVideoUrl } }),
+      );
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          after: expect.objectContaining({ tcmTvVideoUrl }),
         }),
       );
     });

@@ -20,6 +20,12 @@ import {
 // defaulted to, kept here so an over-long value is still refused.
 const SITE_OR_EXTERNAL_HREF = /^(\/(?!\/)[^\s]+|https?:\/\/[^\s]+)$/i;
 
+// A YouTube video watch/Shorts/embed/live link (or youtu.be short link), used
+// to show the homepage TCM TV preview. Channel and playlist URLs are not video
+// previews, so they are rejected rather than saved as a silently broken card.
+const YOUTUBE_VIDEO_URL =
+  /^https?:\/\/(?:(?:www\.|m\.)?youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|embed\/|live\/)[A-Za-z0-9_-]{11}(?:[?&#/][^\s]*)?|youtu\.be\/[A-Za-z0-9_-]{11}(?:[?&#/][^\s]*)?)$/i;
+
 const HERO_IMAGE_LIMIT = 10;
 
 // One homepage hero slide. The URL is the public delivery address of an
@@ -86,6 +92,14 @@ export class UpdateSiteSettingsDto {
       'TCM TV must be a full URL (https://…) or an on-site path starting with /',
   })
   tcmTvUrl?: string | null;
+
+  @IsOptional()
+  @MaxLength(2048)
+  @Matches(YOUTUBE_VIDEO_URL, {
+    message:
+      'TCM TV preview must be a YouTube video link (youtube.com/watch?v=…, youtu.be/…, or a Shorts link)',
+  })
+  tcmTvVideoUrl?: string | null;
 
   @IsOptional()
   @MaxLength(2048)

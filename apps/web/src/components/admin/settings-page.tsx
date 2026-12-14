@@ -12,6 +12,7 @@ import { Button } from "../ui/button";
 import { Alert } from "../ui/alert";
 import { getSiteSettings, updateSiteSettings, type SiteSettings } from "@/lib/api/site-settings";
 import { isOnSitePath } from "@/lib/site-link";
+import { isYouTubeVideoUrl } from "@/lib/youtube";
 import { ApiError } from "@/lib/api-client";
 import { HeroImagesField, HERO_IMAGE_LIMIT } from "./hero-images-field";
 
@@ -56,6 +57,12 @@ const settingsSchema = z.object({
   contactEmail: z.string().email("Enter a valid email address").optional().or(z.literal("")),
   contactPhone: z.string().optional(),
   tcmTvUrl: siteHrefField("TCM TV"),
+  tcmTvVideoUrl: z
+    .string()
+    .optional()
+    .refine((value) => !value || isYouTubeVideoUrl(value), {
+      message: "Enter a YouTube video link (youtube.com/watch?v=…, youtu.be/… or /shorts/…)",
+    }),
   learningHubUrl: siteHrefField("Learning Hub"),
   donateUrl: siteHrefField("Donate"),
   aboutVision: z.string().max(600, "Keep the vision under 600 characters").optional(),
@@ -98,6 +105,7 @@ function toFormValues(settings: SiteSettings): FormData {
     contactEmail: settings.contactEmail ?? "",
     contactPhone: settings.contactPhone ?? "",
     tcmTvUrl: settings.tcmTvUrl ?? "",
+    tcmTvVideoUrl: settings.tcmTvVideoUrl ?? "",
     learningHubUrl: settings.learningHubUrl ?? "",
     donateUrl: settings.donateUrl ?? "",
     aboutVision: settings.aboutVision ?? "",
@@ -158,6 +166,7 @@ export function SettingsPage() {
         contactEmail: data.contactEmail || null,
         contactPhone: data.contactPhone || null,
         tcmTvUrl: data.tcmTvUrl || null,
+        tcmTvVideoUrl: data.tcmTvVideoUrl || null,
         learningHubUrl: data.learningHubUrl || null,
         donateUrl: data.donateUrl || null,
         aboutVision: data.aboutVision || null,
@@ -254,6 +263,12 @@ export function SettingsPage() {
           hint="https://youtube.com/… or /a-page-on-this-site"
           error={errors.tcmTvUrl?.message}
           {...register("tcmTvUrl")}
+        />
+        <Input
+          label="TCM TV featured video"
+          hint="YouTube video link (youtube.com/watch?v=…, youtu.be/… or /shorts/…). Shows a playable preview with a Watch on YouTube button on the homepage TCM TV card."
+          error={errors.tcmTvVideoUrl?.message}
+          {...register("tcmTvVideoUrl")}
         />
         <Input
           label="Learning Hub"

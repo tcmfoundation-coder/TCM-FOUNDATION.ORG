@@ -13,6 +13,7 @@ export interface SiteSettings {
   brandTokens: unknown;
   heroImages: HeroImage[] | null;
   tcmTvUrl: string | null;
+  tcmTvVideoUrl: string | null;
   learningHubUrl: string | null;
   donateUrl: string | null;
   contactEmail: string | null;
@@ -36,6 +37,7 @@ export interface UpdateSiteSettingsInput {
   contactEmail?: string | null;
   contactPhone?: string | null;
   tcmTvUrl?: string | null;
+  tcmTvVideoUrl?: string | null;
   learningHubUrl?: string | null;
   donateUrl?: string | null;
   navigation?: Record<string, unknown> | null;

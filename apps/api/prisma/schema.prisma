@@ -390,6 +390,10 @@ model SiteSettings {
   // to the default curated photograph in the web hero.
   heroImages       Json?
   tcmTvUrl         String?
+  // Optional YouTube video preview for the homepage TCM TV card. Separate
+  // from tcmTvUrl so the nav can keep pointing at the channel while the card
+  // previews a specific video.
+  tcmTvVideoUrl    String?
   learningHubUrl   String?
   donateUrl        String?
   contactEmail     String?
