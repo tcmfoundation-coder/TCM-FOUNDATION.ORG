@@ -26,20 +26,22 @@ services:
 
     # apps/api/postinstall already runs `prisma generate` and the root
     # postinstall builds packages/shared, so npm ci covers both.
+    #
+    # The migration step sits here rather than in preDeployCommand because Render
+    # rejects pre-deploy hooks on free-plan services: the CLI silently drops the
+    # flag and `render blueprints validate` errors on it. Trade-off — the schema
+    # advances even if the new version then fails to start. On starter or above,
+    # move that last line into `preDeployCommand` so it runs pre-traffic instead.
     buildCommand: >-
       npm ci
       && npm run build --workspace=packages/shared
       && npm run build --workspace=apps/api
+      && npx prisma migrate deploy --schema=apps/api/prisma/schema.prisma
 
     # apps/api/dist/main.js, matching the package's own start:prod script.
     # tsconfig.build.json used to leave the TypeScript root unconstrained, so the
     # emit landed at dist/src/main.js and this path did not exist.
     startCommand: node apps/api/dist/main.js
-
-    # Migrations run before the new version starts, so the API never boots against
-    # a schema it is ahead of. The 11 committed migrations are idempotent, so this
-    # is safe to leave on for every deploy.
-    preDeployCommand: npx prisma migrate deploy --schema=apps/api/prisma/schema.prisma
 
     envVars:
       - key: NODE_ENV
@@ -68,11 +70,11 @@ services:
       # Render generates these once, at service creation, and keeps them across
       # redeploys. Safe to leave automatic for a preview.
       - key: JWT_ACCESS_SECRET
-        generateValue: secret
+        generateValue: true
       - key: JWT_REFRESH_SECRET
-        generateValue: secret
+        generateValue: true
       - key: SESSION_COOKIE_SECRET
-        generateValue: secret
+        generateValue: true
 
       # The site's own URL: CORS origin, plus the base of every password-reset
       # and email-verification link the API generates. Fill in with the
@@ -80,12 +82,16 @@ services:
       - key: APP_BASE_URL
         sync: false
 
-      # Left unset on purpose. `console` logs transactional email instead of
-      # sending it, which is the right call for a preview — the client should not
-      # receive real mail from a demo environment. Set EMAIL_PROVIDER=resend and
-      # supply RESEND_API_KEY + EMAIL_FROM when you want delivery.
+      # Left unset on purpose, and NOT set to `console`. mail-provider.factory.ts
+      # refuses to boot production with console delivery — it would discard
+      # password-reset and verification mail while looking like it succeeded. With
+      # the key absent in production the app selects UnconfiguredMailAdapter: it
+      # boots, logs one error at startup, and every send fails loudly. So on this
+      # preview the contact form and admin auth flows that deliver mail report an
+      # error instead of pretending. Set EMAIL_PROVIDER=resend with RESEND_API_KEY
+      # and EMAIL_FROM (an address on the Resend-verified domain) to enable them.
       - key: EMAIL_PROVIDER
-        value: console
+        sync: false
 
       # Optional integrations. Unset, the site runs without them: Google sign-in
       # is not offered, media must come from Cloudinary only if configured, and
@@ -147,11 +153,13 @@ services:
       # robots.txt — wrong or unset means the preview advertises localhost.
       - key: NEXT_PUBLIC_SITE_URL
         sync: false
+      # Filled in by hand, not with `fromService`: the blueprint validator rejects
+      # every property reference against a web service ("cannot refer to url
+      # against service tcm-api of type web") — cross-service references only
+      # resolve for datastores. Use the public https://<tcm-api slug>.onrender.com
+      # origin, with no trailing slash.
       - key: NEXT_PUBLIC_API_BASE_URL
-        fromService:
-          type: web
-          name: tcm-api
-          property: url
+        sync: false
 
       # Optional: leave unset to keep analytics and the Turnstile widget off in
       # the preview.
