@@ -33,7 +33,7 @@ export async function Hero() {
   return (
     <section className="relative overflow-hidden">
       <HeroSlideshow images={resolveHeroImages(settings.heroImages)} />
-      <div className="relative mx-auto flex max-w-6xl flex-col gap-6 px-6 py-20 md:py-32">
+      <div className="relative mx-auto flex max-w-6xl flex-col gap-6 px-6 py-28 md:py-44">
         <div className="flex max-w-2xl flex-col gap-6">
           <h1 className="font-display text-4xl font-medium tracking-tight text-white md:text-6xl">
             Empowering Muslim Women in Business and Career.
