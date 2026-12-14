@@ -391,6 +391,9 @@ model SiteSettings {
   contactEmail     String?
   contactPhone     String?
   tagline          String?
+  aboutVision      String?
+  aboutMission     String?
+  aboutHistory     String?
   updatedAt        DateTime @updatedAt
 }
 

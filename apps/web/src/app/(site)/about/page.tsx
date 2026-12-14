@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Images, Users } from "lucide-react";
 import { listTeam } from "@/lib/api/team";
 import { listPrograms } from "@/lib/api/programs";
+import { getSiteSettings } from "@/lib/api/site-settings";
 import { EditorialGallery, type GalleryItem } from "@/components/content/editorial-gallery";
 import { TeamMemberCard } from "@/components/content/team-member-card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,11 +24,21 @@ function Section({ eyebrow, title, children }: { eyebrow: string; title: string;
   );
 }
 
-function PendingContent({ label }: { label: string }) {
+// Admin-authored in Settings → About Page. Paragraphs are separated by a
+// blank line, matching how the field is written in the text area.
+function Prose({ text }: { text: string }) {
   return (
-    <p className="rounded-sm border border-dashed border-stone-300 bg-stone-50 px-4 py-3 text-sm text-stone-500">
-      TCM Foundation&apos;s {label} is being finalized and will appear here.
-    </p>
+    <>
+      {text
+        .split(/\n\s*\n/)
+        .map((p) => p.trim())
+        .filter(Boolean)
+        .map((paragraph, i) => (
+          <p key={i} className={i > 0 ? "mt-4" : undefined}>
+            {paragraph}
+          </p>
+        ))}
+    </>
   );
 }
 
@@ -63,14 +74,20 @@ function toGalleryItems(programs: Awaited<ReturnType<typeof listPrograms>>["item
 }
 
 export default async function AboutPage() {
-  const [team, board, advisory, programs] = await Promise.all([
+  const [team, board, advisory, programs, settings] = await Promise.all([
     listTeam({ kind: "TEAM" }),
     listTeam({ kind: "BOARD" }),
     listTeam({ kind: "ADVISORY" }),
     listPrograms({ take: 100 }),
+    getSiteSettings(),
   ]);
 
   const galleryItems = toGalleryItems(programs.items);
+  const statements = [
+    { eyebrow: "Vision", title: "Our Vision", text: settings.aboutVision },
+    { eyebrow: "Mission", title: "Our Mission", text: settings.aboutMission },
+    { eyebrow: "History", title: "Our Story", text: settings.aboutHistory },
+  ].filter((s) => Boolean(s.text?.trim()));
 
   return (
     <main className="mx-auto max-w-4xl px-6 py-16 md:py-24">
@@ -81,17 +98,11 @@ export default async function AboutPage() {
         </h1>
       </div>
 
-      <Section eyebrow="Vision" title="Our Vision">
-        <PendingContent label="vision statement" />
-      </Section>
-
-      <Section eyebrow="Mission" title="Our Mission">
-        <PendingContent label="mission statement" />
-      </Section>
-
-      <Section eyebrow="History" title="Our Story">
-        <PendingContent label="history" />
-      </Section>
+      {statements.map((s) => (
+        <Section key={s.title} eyebrow={s.eyebrow} title={s.title}>
+          <Prose text={s.text!} />
+        </Section>
+      ))}
 
       <Section eyebrow="Gallery" title="Programmes &amp; Events">
         {galleryItems.length === 0 ? (

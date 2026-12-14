@@ -32,6 +32,9 @@ describe('SiteSettingsService', () => {
         contactEmail: null,
         contactPhone: null,
         tagline: null,
+        aboutVision: null,
+        aboutMission: null,
+        aboutHistory: null,
       });
     });
 

@@ -12,6 +12,9 @@ export interface SiteSettings {
   contactEmail: string | null;
   contactPhone: string | null;
   tagline: string | null;
+  aboutVision: string | null;
+  aboutMission: string | null;
+  aboutHistory: string | null;
 }
 
 export function getSiteSettings(): Promise<SiteSettings> {
@@ -34,6 +37,9 @@ export interface UpdateSiteSettingsInput {
   newsletterConfig?: Record<string, unknown> | null;
   tcmHubPopup?: Record<string, unknown> | null;
   brandTokens?: Record<string, unknown> | null;
+  aboutVision?: string | null;
+  aboutMission?: string | null;
+  aboutHistory?: string | null;
 }
 
 // Endpoint: PATCH /site-settings

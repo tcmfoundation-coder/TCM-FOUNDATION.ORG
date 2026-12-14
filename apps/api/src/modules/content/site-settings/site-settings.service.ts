@@ -71,6 +71,9 @@ export class SiteSettingsService {
       contactEmail: string | null;
       contactPhone: string | null;
       tagline: string | null;
+      aboutVision: string | null;
+      aboutMission: string | null;
+      aboutHistory: string | null;
     } | null,
   ) {
     return {
@@ -85,6 +88,9 @@ export class SiteSettingsService {
       contactEmail: settings?.contactEmail ?? null,
       contactPhone: settings?.contactPhone ?? null,
       tagline: settings?.tagline ?? null,
+      aboutVision: settings?.aboutVision ?? null,
+      aboutMission: settings?.aboutMission ?? null,
+      aboutHistory: settings?.aboutHistory ?? null,
     };
   }
 
@@ -103,6 +109,9 @@ export class SiteSettingsService {
       contactEmail: string | null;
       contactPhone: string | null;
       tagline: string | null;
+      aboutVision: string | null;
+      aboutMission: string | null;
+      aboutHistory: string | null;
     } | null,
   ): Prisma.InputJsonValue | undefined {
     if (!settings) return undefined;
@@ -118,6 +127,9 @@ export class SiteSettingsService {
       contactEmail: settings.contactEmail,
       contactPhone: settings.contactPhone,
       tagline: settings.tagline,
+      aboutVision: settings.aboutVision,
+      aboutMission: settings.aboutMission,
+      aboutHistory: settings.aboutHistory,
     };
   }
 }

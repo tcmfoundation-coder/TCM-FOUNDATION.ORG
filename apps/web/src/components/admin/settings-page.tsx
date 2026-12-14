@@ -11,6 +11,7 @@ import { Textarea } from "../ui/textarea";
 import { Button } from "../ui/button";
 import { Alert } from "../ui/alert";
 import { getSiteSettings, updateSiteSettings, type SiteSettings } from "@/lib/api/site-settings";
+import { isOnSitePath } from "@/lib/site-link";
 import { ApiError } from "@/lib/api-client";
 
 // The five Advanced Configuration fields have no fixed shape (nothing on
@@ -36,13 +37,29 @@ const jsonObjectField = z
 // Blank string fields must be sent as null (clear the value), not "" — the
 // backend's @IsUrl/@IsEmail validators reject an empty string outright,
 // while @IsOptional() only skips null/undefined.
+//
+// An External Links field may name a destination off the site or a route on it
+// (see lib/site-link.ts), so a leading-slash path validates as readily as a
+// full URL. The backend applies the same rule in update-site-settings.dto.ts.
+const siteHrefField = (label: string) =>
+  z
+    .string()
+    .optional()
+    .refine(
+      (value) => !value || isOnSitePath(value) || /^https?:\/\/\S+$/i.test(value),
+      { message: `${label} must be a full URL (https://…) or an on-site path starting with /` },
+    );
+
 const settingsSchema = z.object({
   tagline: z.string().optional(),
   contactEmail: z.string().email("Enter a valid email address").optional().or(z.literal("")),
   contactPhone: z.string().optional(),
-  tcmTvUrl: z.string().url("Enter a valid URL").optional().or(z.literal("")),
-  learningHubUrl: z.string().url("Enter a valid URL").optional().or(z.literal("")),
-  donateUrl: z.string().url("Enter a valid URL").optional().or(z.literal("")),
+  tcmTvUrl: siteHrefField("TCM TV"),
+  learningHubUrl: siteHrefField("Learning Hub"),
+  donateUrl: siteHrefField("Donate"),
+  aboutVision: z.string().max(600, "Keep the vision under 600 characters").optional(),
+  aboutMission: z.string().max(1200, "Keep the mission under 1200 characters").optional(),
+  aboutHistory: z.string().max(6000, "Keep the story under 6000 characters").optional(),
   navigation: jsonObjectField,
   footer: jsonObjectField,
   newsletterConfig: jsonObjectField,
@@ -74,6 +91,9 @@ function toFormValues(settings: SiteSettings): FormData {
     tcmTvUrl: settings.tcmTvUrl ?? "",
     learningHubUrl: settings.learningHubUrl ?? "",
     donateUrl: settings.donateUrl ?? "",
+    aboutVision: settings.aboutVision ?? "",
+    aboutMission: settings.aboutMission ?? "",
+    aboutHistory: settings.aboutHistory ?? "",
     navigation: toJsonText(settings.navigation),
     footer: toJsonText(settings.footer),
     newsletterConfig: toJsonText(settings.newsletterConfig),
@@ -129,6 +149,9 @@ export function SettingsPage() {
         tcmTvUrl: data.tcmTvUrl || null,
         learningHubUrl: data.learningHubUrl || null,
         donateUrl: data.donateUrl || null,
+        aboutVision: data.aboutVision || null,
+        aboutMission: data.aboutMission || null,
+        aboutHistory: data.aboutHistory || null,
         navigation: parseJsonField(data.navigation),
         footer: parseJsonField(data.footer),
         newsletterConfig: parseJsonField(data.newsletterConfig),
@@ -169,10 +192,55 @@ export function SettingsPage() {
         <Input label="Contact Phone" error={errors.contactPhone?.message} {...register("contactPhone")} />
       </SettingsSection>
 
-      <SettingsSection title="External Links" description="Left blank, the corresponding link is hidden on the public site rather than shown broken.">
-        <Input label="TCM TV" hint="https://youtube.com/..." error={errors.tcmTvUrl?.message} {...register("tcmTvUrl")} />
-        <Input label="Learning Hub" hint="https://..." error={errors.learningHubUrl?.message} {...register("learningHubUrl")} />
-        <Input label="Donate" hint="https://..." error={errors.donateUrl?.message} {...register("donateUrl")} />
+      <SettingsSection
+        title="About Page"
+        description="The three statements on the About page. Separate paragraphs with a blank line; leave a field blank and that section is hidden rather than shown empty."
+      >
+        <Textarea
+          label="Vision"
+          hint="What TCM Foundation wants to be true. One or two paragraphs."
+          rows={4}
+          error={errors.aboutVision?.message}
+          {...register("aboutVision")}
+        />
+        <Textarea
+          label="Mission"
+          hint="What the foundation actually does about it."
+          rows={5}
+          error={errors.aboutMission?.message}
+          {...register("aboutMission")}
+        />
+        <Textarea
+          label="Our Story"
+          hint="How the foundation started and how it has grown."
+          rows={10}
+          error={errors.aboutHistory?.message}
+          {...register("aboutHistory")}
+        />
+      </SettingsSection>
+
+      <SettingsSection
+        title="External Links"
+        description="Each one takes a full URL, or a path on this site such as /resources if the destination does not exist yet. Left blank, the corresponding link is hidden on the public site rather than shown broken."
+      >
+        <Input
+          label="TCM TV"
+          hint="https://youtube.com/… or /a-page-on-this-site"
+          error={errors.tcmTvUrl?.message}
+          {...register("tcmTvUrl")}
+        />
+        <Input
+          label="Learning Hub"
+          hint="https://… or /a-page-on-this-site"
+          error={errors.learningHubUrl?.message}
+          {...register("learningHubUrl")}
+        />
+        <Input
+          label="Donate"
+          hint="https://… or /a-page-on-this-site"
+          error={errors.donateUrl?.message}
+          {...register("donateUrl")}
+        />
       </SettingsSection>
 
       <SettingsSection
