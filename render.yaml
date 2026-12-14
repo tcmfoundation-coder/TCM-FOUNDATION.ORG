@@ -17,7 +17,8 @@ services:
     name: tcm-api
     runtime: node
     plan: free
-    region: frankfurt
+    # Same region as the hosted PostgreSQL instance the preview reads from.
+    region: oregon
     branch: main
     rootDir: .
     healthCheckPath: /
@@ -106,7 +107,8 @@ services:
     name: tcm-web
     runtime: node
     plan: free
-    region: frankfurt
+    # Same region as the hosted PostgreSQL instance the preview reads from.
+    region: oregon
     branch: main
     rootDir: .
     healthCheckPath: /
