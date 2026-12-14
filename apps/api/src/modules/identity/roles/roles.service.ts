@@ -60,6 +60,11 @@ export class RolesService {
           mfaEnrolledAt: true,
           emailVerifiedAt: true,
           createdAt: true,
+          // Read on every request rather than carried in the access token, which
+          // holds nothing but a subject and a type. That is what makes a new
+          // profile picture appear on the next render instead of at the next
+          // sign-in, and what makes removing one take effect immediately.
+          avatarMediaId: true,
         },
       }),
       this.prisma.userRole.findMany({
@@ -80,6 +85,7 @@ export class RolesService {
       mfaEnrolledAt: user.mfaEnrolledAt,
       emailVerifiedAt: user.emailVerifiedAt,
       createdAt: user.createdAt,
+      avatarMediaId: user.avatarMediaId,
       roles,
     };
   }

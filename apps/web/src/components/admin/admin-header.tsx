@@ -20,6 +20,8 @@ import { HeaderBar } from "../ui/header-bar";
 import { Menu, MenuItem } from "../ui/menu";
 import { findNavItemForPath } from "@/lib/admin-nav";
 import { roleLabel, statusLabel } from "./status";
+import { Avatar, initialsFromEmail } from "./avatar";
+import { myAvatarUrl } from "@/lib/api/users";
 import type { MyRoles } from "@/lib/api/roles";
 
 export function AdminHeader({
@@ -51,7 +53,7 @@ export function AdminHeader({
       ]
     : [{ label: "Admin" }];
 
-  const initials = initialsFrom(user.email);
+  const initials = initialsFromEmail(user.email);
 
   return (
     <HeaderBar
@@ -106,21 +108,32 @@ export function AdminHeader({
           triggerClassName="flex size-11 items-center justify-center gap-1.5 rounded-sm px-2 transition-colors duration-(--motion-fast) hover:bg-stone-100 active:bg-stone-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 max-md:min-h-11"
           trigger={
             <>
-              {/* Accounts have no photo field, so the circle carries initials taken
-                  from the address that identifies them. A stock person icon reads
-                  as "no account", which this one isn't. */}
-              <span
-                aria-hidden="true"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold uppercase text-brand-700"
-              >
-                {initials}
-              </span>
+              {/* The same picture the profile page manages, read fresh per
+                  request rather than from the token, so uploading one shows up
+                  on the next navigation instead of at the next sign-in. Until
+                  there is one, the circle carries initials from the address
+                  that identifies the account — a stock person icon reads as
+                  "no account", which this one isn't. */}
+              <Avatar
+                initials={initials}
+                src={myAvatarUrl(user.avatarMediaId)}
+                size="md"
+              />
               <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-stone-400" />
             </>
           }
           header={
             <div className="border-b border-stone-100 px-4 pb-3">
-              <p className="truncate text-sm font-medium text-stone-900">{user.email}</p>
+              <div className="flex items-center gap-3">
+                <Avatar
+                  initials={initials}
+                  src={myAvatarUrl(user.avatarMediaId)}
+                  size="lg"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-stone-900">{user.email}</p>
+                </div>
+              </div>
               <div className="mt-2 flex flex-col gap-1.5">
                 {user.roles.length === 0 && <p className="text-xs text-stone-500">No role assigned</p>}
                 {user.roles.map((role) => (
@@ -156,15 +169,6 @@ export function AdminHeader({
       </div>
     </HeaderBar>
   );
-}
-
-// Accounts are identified by email alone here, so the avatar's letters come from
-// the local part rather than an invented display name.
-function initialsFrom(email: string): string {
-  const local = email.split("@")[0] ?? email;
-  const letters = local.replace(/[^a-zA-Z0-9]+/g, " ").trim().split(" ");
-  if (letters.length >= 2) return `${letters[0]?.[0] ?? ""}${letters[1]?.[0] ?? ""}`;
-  return local.slice(0, 2);
 }
 
 function humanizeSegment(pathname: string): string {

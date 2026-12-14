@@ -50,6 +50,18 @@ describe('buildDownloadFilename', () => {
       'Annual Report',
     );
   });
+
+  // The upload path records the name the file arrived with, which already ends
+  // in its extension, and the extension is derived from the same bytes — so
+  // appending it again handed the browser "report.pdf.pdf".
+  it('does not double an extension the name already carries', () => {
+    expect(buildDownloadFilename('report.pdf', 'pdf')).toBe('report.pdf');
+    expect(buildDownloadFilename('Selfie.PNG', 'png')).toBe('Selfie.PNG');
+  });
+
+  it('still appends a different extension, which is the real format', () => {
+    expect(buildDownloadFilename('report.doc', 'pdf')).toBe('report.doc.pdf');
+  });
 });
 
 describe('buildContentDisposition', () => {

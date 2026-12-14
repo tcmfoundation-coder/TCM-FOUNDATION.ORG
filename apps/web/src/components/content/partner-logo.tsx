@@ -26,7 +26,7 @@ const EMPHASIS =
   "transition duration-(--motion-base) ease-soft group-hover/logo:scale-105 group-hover/logo:saturate-150 group-focus-visible/logo:scale-105 group-focus-visible/logo:saturate-150";
 
 export function PartnerLogo({ partner }: { partner: Partner }) {
-  const content = partner.logo ? (
+  const content = partner.logo?.secureUrl ? (
     <span className={`relative flex h-16 w-36 items-center justify-center ${EMPHASIS}`}>
       <Image
         src={partner.logo.secureUrl}

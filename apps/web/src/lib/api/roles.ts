@@ -7,6 +7,12 @@ export interface MyRoles {
   mfaEnrolledAt: string | null;
   emailVerifiedAt: string | null;
   createdAt: string;
+  /**
+   * Null when the account has no picture. Read fresh from the database on every
+   * request rather than baked into the access token, so a new picture shows up
+   * on the next navigation and removing one takes effect immediately.
+   */
+  avatarMediaId: string | null;
   roles: {
     role: string;
     status: "PENDING_MFA" | "ACTIVE" | "EXPIRED" | "REVOKED";

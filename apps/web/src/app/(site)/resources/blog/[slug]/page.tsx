@@ -11,7 +11,9 @@ export async function generateMetadata({ params }: PageProps<"/resources/blog/[s
     title: post.title,
     description: post.excerpt ?? `Read ${post.title} on the TCM Foundation blog.`,
     path: `/resources/blog/${slug}`,
-    image: post.coverImage ? { url: post.coverImage.secureUrl, alt: post.coverImage.altText } : undefined,
+    image: post.coverImage?.secureUrl
+      ? { url: post.coverImage.secureUrl, alt: post.coverImage.altText }
+      : undefined,
     type: "article",
   });
 }

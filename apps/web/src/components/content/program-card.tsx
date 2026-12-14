@@ -23,7 +23,7 @@ export function ProgramCard({
       href={`/programs/${program.slug}`}
       className="group relative flex aspect-[4/5] w-full flex-col justify-end overflow-hidden rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
     >
-      {program.heroImage ? (
+      {program.heroImage?.secureUrl ? (
         <Image
           src={program.heroImage.secureUrl}
           alt={program.heroImage.altText}

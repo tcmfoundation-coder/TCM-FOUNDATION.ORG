@@ -62,6 +62,14 @@ model User {
   // existing row is active and nothing needs backfilling.
   deactivatedAt DateTime?
 
+  // Administrator profile picture. Nullable with no default, so the migration
+  // is purely additive and every existing account simply falls back to the
+  // initials the header already draws. Read per request (see
+  // RolesService.getMyRoles), never copied into the JWT, so a new picture
+  // shows up on the next navigation instead of at the next sign-in.
+  avatarMediaId String?
+  avatarMedia   Media?  @relation("UserAvatar", fields: [avatarMediaId], references: [id])
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -174,6 +182,27 @@ enum MediaType {
   VIDEO
 }
 
+// How the bytes of a stored file are reached, decided by the server at upload
+// time and never inferred from anything the browser sends afterwards.
+//
+// PUBLIC - Cloudinary delivers it to a browser on its own, from the URL in
+// `secureUrl`. Only image resources are stored this way, because the public
+// site renders them directly in <img> tags.
+//
+// SIGNED - documents and videos. `secureUrl` is not handed to any client for
+// these rows: the API builds a short-lived address per request and streams the
+// bytes through its own authorized route, so access control stays with the
+// application instead of with a URL that could be pasted around. Documents
+// uploaded before this column existed used Cloudinary resource_type `raw` at
+// delivery type `upload`, which this account refuses with HTTP 401
+// (`x-cld-error: deny or ACL failure`) — that is the whole reason document
+// downloads never worked, and `raw` assets must be stored at delivery type
+// `private` instead.
+enum MediaVisibility {
+  PUBLIC
+  SIGNED
+}
+
 // altText is required (not nullable) so it is structurally impossible to
 // publish an image without alternative text (plan section on Accessibility).
 model Media {
@@ -188,6 +217,24 @@ model Media {
   // fall back to extension-based detection (see media.service.ts).
   mimeType           String?
   altText            String
+  // The name the file had on the uploader's machine, sanitized for use in a
+  // Content-Disposition header. Downloaded filenames come from here, not from
+  // altText: alt text describes a picture for a screen reader, and reusing it
+  // as a filename produced names like "Annual report cover.png.png". Nullable
+  // because the column arrived after the first uploads and a browser can
+  // submit a multipart part with no filename at all.
+  filename           String?
+  // Byte size as stored, measured server-side rather than trusted from the
+  // browser's declared size. Nullable for the same reason as `filename`.
+  sizeBytes          Int?
+  // sha256 of the stored bytes. Used to tell an administrator that the exact
+  // same file is already in the library instead of silently accumulating a
+  // second copy under a different name — a filename comparison cannot do that,
+  // because re-saving a PDF from Word changes its name but not its content.
+  // Never used to refuse an upload: two deliberately separate records may
+  // legitimately point at identical bytes.
+  checksum           String?
+  visibility         MediaVisibility @default(PUBLIC)
   width              Int?
   height             Int?
   uploadedById       String?
@@ -202,8 +249,11 @@ model Media {
   articlesAsCover    Article[]    @relation("ArticleCover")
   spotlightsAsCover  Spotlight[]  @relation("SpotlightCover")
   downloadsAsFile    Download[]   @relation("DownloadFile")
+  avatarsOfUsers     User[]       @relation("UserAvatar")
 
   @@index([type, createdAt])
+  @@index([visibility])
+  @@index([checksum])
 }
 
 // ---------------------------------------------------------------------

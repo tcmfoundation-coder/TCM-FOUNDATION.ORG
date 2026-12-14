@@ -12,6 +12,7 @@ import {
   type DownloadAdmin,
   type DownloadWriteInput,
 } from "@/lib/api/downloads";
+import { formatBytes } from "@/lib/api/media-ref";
 
 export function DownloadsList() {
   const [downloads, setDownloads] = useState<DownloadAdmin[]>([]);
@@ -58,9 +59,13 @@ export function DownloadsList() {
   }
 
   function handleView(download: DownloadAdmin) {
-    if (download.file) {
-      window.open(download.file.secureUrl, "_blank", "noopener,noreferrer");
-    }
+    if (!download.file) return;
+    // The public file route, keyed by slug — the same address the website's own
+    // download button uses. It authorizes the fetch server-side, then streams
+    // the bytes with a Content-Disposition the browser honours. The stored
+    // Cloudinary address is deliberately not in this API response, and even if
+    // it were, a privately stored document answers 401 there.
+    window.open(`/api-proxy/downloads/${download.slug}/file`, "_blank", "noopener,noreferrer");
   }
 
   function handleEdit(download: DownloadAdmin) {
@@ -113,6 +118,23 @@ export function DownloadsList() {
               <p className="text-xs text-stone-500">{row.slug}</p>
             </div>
           ),
+        },
+        {
+          key: "file",
+          label: "File",
+          render: (_value, row) =>
+            row.file ? (
+              <span className="block min-w-0 text-sm text-stone-600">
+                <span className="block truncate text-stone-800">
+                  {row.file.filename ?? row.file.altText}
+                </span>
+                <span className="block text-xs tabular-nums text-stone-500">
+                  {row.file.mimeType ?? "unknown"} · {formatBytes(row.file.sizeBytes)}
+                </span>
+              </span>
+            ) : (
+              <span className="text-sm text-error">No file attached</span>
+            ),
         },
         {
           key: "isPublished",

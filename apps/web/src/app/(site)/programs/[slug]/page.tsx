@@ -14,7 +14,12 @@ export async function generateMetadata({ params }: PageProps<"/programs/[slug]">
     title: program.title,
     description: program.description,
     path: `/programs/${slug}`,
-    image: program.heroImage ? { url: program.heroImage.secureUrl, alt: program.heroImage.altText } : undefined,
+    // A privately stored file has no public address, and an og:image that
+    // resolves to a 401 is worse than no image at all — social crawlers do not
+    // carry the admin session.
+    image: program.heroImage?.secureUrl
+      ? { url: program.heroImage.secureUrl, alt: program.heroImage.altText }
+      : undefined,
   });
 }
 

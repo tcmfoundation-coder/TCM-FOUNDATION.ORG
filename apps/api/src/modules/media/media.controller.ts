@@ -4,7 +4,7 @@ import {
   Controller,
   Delete,
   Get,
-  HttpCode,
+  Header,
   Param,
   Patch,
   Post,
@@ -33,7 +33,31 @@ import {
 import {
   buildContentDisposition,
   buildDownloadFilename,
+  buildInlineDisposition,
 } from './download-filename.util';
+
+// Shared by upload and replace. The declared MIME type is a cheap first gate —
+// it stops an obviously wrong part from ever being buffered — but it is the
+// browser's claim, so media-file.util.ts verifies the bytes afterwards and
+// applies the per-category size limit that multer cannot vary by type.
+const UPLOAD_INTERCEPTOR_OPTIONS = {
+  storage: memoryStorage(),
+  limits: { fileSize: MAX_MEDIA_UPLOAD_BYTES },
+  fileFilter: (
+    _req: Request,
+    file: Express.Multer.File,
+    callback: (error: Error | null, acceptFile: boolean) => void,
+  ) => {
+    if (!ALLOWED_MEDIA_MIME_TYPES.has(file.mimetype)) {
+      callback(
+        new BadRequestException(`Unsupported file type: ${file.mimetype}`),
+        false,
+      );
+      return;
+    }
+    callback(null, true);
+  },
+};
 
 @Controller('media')
 export class MediaController {
@@ -73,14 +97,45 @@ export class MediaController {
     PrivilegedRole.ADMINISTRATOR,
     PrivilegedRole.SUPER_ADMINISTRATOR,
   )
+  // Nothing here is public, and a replaced file keeps this same address, so no
+  // cache — shared or private — may hold a copy of it.
+  @Header('Cache-Control', 'private, no-store')
   async download(@Param('id') id: string): Promise<StreamableFile> {
-    const media = await this.media.getById(id);
-    const { stream, contentType, contentLength, extension } =
+    const { stream, contentType, contentLength, extension, filename, altText } =
       await this.media.streamById(id);
-    const filename = buildDownloadFilename(media.altText, extension);
+    // The name the file arrived with wins. Alt text describes an image for a
+    // screen reader, and using it as a filename produced "Annual report
+    // cover.png.png"; it is only the fallback for rows stored before the
+    // filename column existed.
+    const downloadName = buildDownloadFilename(filename ?? altText, extension);
     return new StreamableFile(stream, {
       type: contentType,
-      disposition: buildContentDisposition(filename),
+      disposition: buildContentDisposition(downloadName),
+      length: contentLength,
+    });
+  }
+
+  // Preview route for the library grid and the content pickers. Privately
+  // stored rows answer 401 when their Cloudinary address is opened directly,
+  // so this is the only address that reliably renders in the browser. Inline
+  // rather than attachment: an attachment disposition makes <img> and <video>
+  // fail to paint, which defeats the purpose of serving a preview.
+  @Get(':id/file')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    PrivilegedRole.CONTENT_EDITOR,
+    PrivilegedRole.ADMINISTRATOR,
+    PrivilegedRole.SUPER_ADMINISTRATOR,
+  )
+  @Header('Cache-Control', 'private, no-store')
+  async file(@Param('id') id: string): Promise<StreamableFile> {
+    const { stream, contentType, contentLength, extension, filename, altText } =
+      await this.media.streamById(id);
+    return new StreamableFile(stream, {
+      type: contentType,
+      disposition: buildInlineDisposition(
+        buildDownloadFilename(filename ?? altText, extension),
+      ),
       length: contentLength,
     });
   }
@@ -92,22 +147,7 @@ export class MediaController {
     PrivilegedRole.ADMINISTRATOR,
     PrivilegedRole.SUPER_ADMINISTRATOR,
   )
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: memoryStorage(),
-      limits: { fileSize: MAX_MEDIA_UPLOAD_BYTES },
-      fileFilter: (_req, file, callback) => {
-        if (!ALLOWED_MEDIA_MIME_TYPES.has(file.mimetype)) {
-          callback(
-            new BadRequestException(`Unsupported file type: ${file.mimetype}`),
-            false,
-          );
-          return;
-        }
-        callback(null, true);
-      },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', UPLOAD_INTERCEPTOR_OPTIONS))
   upload(
     @UploadedFile() file: Express.Multer.File,
     @Body() dto: UploadMediaDto,
@@ -117,6 +157,27 @@ export class MediaController {
       throw new BadRequestException('No file provided');
     }
     return this.media.upload(file, dto.altText, req.user!.id, req.ip);
+  }
+
+  // POST rather than PUT because the body is multipart and the operation is
+  // "attach these new bytes to this record", not "replace the whole resource".
+  @Post(':id/file')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    PrivilegedRole.CONTENT_EDITOR,
+    PrivilegedRole.ADMINISTRATOR,
+    PrivilegedRole.SUPER_ADMINISTRATOR,
+  )
+  @UseInterceptors(FileInterceptor('file', UPLOAD_INTERCEPTOR_OPTIONS))
+  replace(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req: Request,
+  ) {
+    if (!file) {
+      throw new BadRequestException('No file provided');
+    }
+    return this.media.replaceFile(id, file, req.user!.id, req.ip);
   }
 
   @Patch(':id')
@@ -134,11 +195,14 @@ export class MediaController {
     return this.media.update(id, dto, req.user!.id, req.ip);
   }
 
+  // 200 with a body, not 204: whether the stored bytes actually went away is
+  // information the administrator needs, because a record can be deleted while
+  // the file it referenced survives, and that is cleanup someone has to do by
+  // hand in the storage account.
   @Delete(':id')
-  @HttpCode(204)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(PrivilegedRole.ADMINISTRATOR, PrivilegedRole.SUPER_ADMINISTRATOR)
-  async remove(@Param('id') id: string, @Req() req: Request) {
-    await this.media.remove(id, req.user!.id, req.ip);
+  remove(@Param('id') id: string, @Req() req: Request) {
+    return this.media.remove(id, req.user!.id, req.ip);
   }
 }

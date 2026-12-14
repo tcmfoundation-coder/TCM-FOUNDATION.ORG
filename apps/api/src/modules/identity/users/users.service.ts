@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import * as argon2 from 'argon2';
@@ -8,6 +9,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { AuthService } from '../auth/auth.service';
 import { RolesService } from '../roles/roles.service';
 import { AuditLogService } from '../../audit/audit-log.service';
+import { MediaService } from '../../media/media.service';
 import { CreateUserDto } from './dto/create-user.dto';
 
 // Never select passwordHash, mfaSecretEncrypted, or any reset/verification
@@ -19,6 +21,10 @@ const SAFE_USER_SELECT = {
   mfaEnabled: true,
   deactivatedAt: true,
   createdAt: true,
+  // Which record holds the person's picture — not the picture itself. Clients
+  // fetch bytes from an endpoint that re-checks the session on every request,
+  // so an address or a signed storage URL never has to appear in a list.
+  avatarMediaId: true,
   roles: {
     select: { role: true, status: true, assignedAt: true, activatedAt: true },
   },
@@ -26,11 +32,14 @@ const SAFE_USER_SELECT = {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auth: AuthService,
     private readonly roles: RolesService,
     private readonly audit: AuditLogService,
+    private readonly media: MediaService,
   ) {}
 
   /**
@@ -258,5 +267,139 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
     return user;
+  }
+
+  /**
+   * Sets or replaces the caller's own profile picture.
+   *
+   * Order: store the new bytes, point the account at them, then release the
+   * record that was displaced. Each step's failure leaves a coherent state —
+   * a failed upload cannot clear an existing picture, and a picture is never
+   * pointed at bytes that were already destroyed.
+   *
+   * The pointer is the only source of truth. Nothing about an avatar is kept in
+   * the access token or in client state, so the next render of the header reads
+   * the column and shows the new photo immediately, across a refresh and across
+   * signing out and back in.
+   */
+  async setAvatar(
+    userId: string,
+    file: Express.Multer.File,
+    ipAddress?: string,
+  ) {
+    const previous = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { avatarMediaId: true },
+    });
+
+    const avatar = await this.media.storeAvatar(file, userId, ipAddress);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { avatarMediaId: avatar.id },
+    });
+
+    const released = await this.releaseAvatar(
+      previous.avatarMediaId,
+      userId,
+      ipAddress,
+    );
+
+    await this.audit.record({
+      action: 'CONTENT_UPDATED',
+      entityType: 'User',
+      entityId: userId,
+      actorId: userId,
+      before: { avatarMediaId: previous.avatarMediaId },
+      after: { avatarMediaId: avatar.id, previousReleased: released },
+      ipAddress,
+    });
+
+    return {
+      avatarMediaId: avatar.id,
+      filename: avatar.filename,
+      sizeBytes: avatar.sizeBytes,
+      width: avatar.width,
+      height: avatar.height,
+      previousReleased: released,
+    };
+  }
+
+  /**
+   * Clears the caller's picture. Idempotent: an account with no picture is not
+   * an error, and repeating the call cannot delete something twice.
+   */
+  async removeAvatar(userId: string, ipAddress?: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { avatarMediaId: true },
+    });
+    if (!user.avatarMediaId) {
+      return { avatarMediaId: null, storageRemoved: true };
+    }
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { avatarMediaId: null },
+    });
+    const storageRemoved = await this.releaseAvatar(
+      user.avatarMediaId,
+      userId,
+      ipAddress,
+    );
+
+    await this.audit.record({
+      action: 'CONTENT_UPDATED',
+      entityType: 'User',
+      entityId: userId,
+      actorId: userId,
+      before: { avatarMediaId: user.avatarMediaId },
+      after: { avatarMediaId: null, storageRemoved },
+      ipAddress,
+    });
+
+    return { avatarMediaId: null, storageRemoved };
+  }
+
+  /**
+   * The bytes of an account's picture. `viewerId` owns it, or holds an
+   * administrative role — the caller in the controller decides which of those
+   * two routes reached here, so this only has to resolve the pointer.
+   */
+  async avatarStream(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { avatarMediaId: true },
+    });
+    if (!user?.avatarMediaId) {
+      throw new NotFoundException('This account has no profile picture');
+    }
+    return this.media.streamAvatarById(user.avatarMediaId);
+  }
+
+  /**
+   * Deletes a displaced picture record, reporting rather than throwing on
+   * trouble. The account has already moved on to its new photo, so a leftover
+   * here is a storage cleanup item, not a failed request.
+   */
+  private async releaseAvatar(
+    mediaId: string | null,
+    actorId: string,
+    ipAddress?: string,
+  ): Promise<boolean> {
+    if (!mediaId) return true;
+    try {
+      const result = await this.media.releaseAvatar(
+        mediaId,
+        actorId,
+        ipAddress,
+      );
+      return result.storageRemoved;
+    } catch (error) {
+      if (error instanceof NotFoundException) return true;
+      this.logger.warn(
+        `Could not release the previous profile picture ${mediaId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
   }
 }

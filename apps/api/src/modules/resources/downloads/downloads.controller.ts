@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   NotFoundException,
   Param,
@@ -77,6 +78,10 @@ export class DownloadsController {
   // the browser a Cloudinary URL directly (it broke in production, and a
   // cross-origin link can't reliably force a download anyway).
   @Get(':slug/file')
+  // The slug carries no version of the file behind it, and an editor can swap that
+  // file or unpublish the download at any moment, so a cached copy would keep
+  // serving bytes the site no longer offers.
+  @Header('Cache-Control', 'no-store')
   async downloadFile(@Param('slug') slug: string): Promise<StreamableFile> {
     const download = await this.downloads.getBySlug(slug);
     if (!download.file) {

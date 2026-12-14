@@ -1,18 +1,17 @@
 import { apiClient } from "../api-client";
+import type { MediaRef, MediaType } from "./media-ref";
 
-// Mirrors the closed `MediaType` enum in schema.prisma — Cloudinary's own
-// resource_type/format/bytes are not persisted (see media.service.ts), so
-// this is the full set of fields the backend actually returns.
-export type MediaType = "IMAGE" | "DOCUMENT" | "VIDEO";
+export type { MediaRef, MediaType } from "./media-ref";
+export { mediaFileUrl, mediaDownloadUrl, formatBytes } from "./media-ref";
 
-export interface Media {
-  id: string;
+// The full library record. `secureUrl` is only meaningful for PUBLIC rows:
+// documents and videos are stored privately and their real storage address is
+// never sent to the browser, so the backend returns null there on purpose and
+// every preview goes through mediaFileUrl() instead.
+export interface Media extends MediaRef {
   cloudinaryPublicId: string;
-  secureUrl: string;
-  type: MediaType;
-  altText: string;
-  width: number | null;
-  height: number | null;
+  secureUrl: string | null;
+  checksum: string | null;
   uploadedById: string | null;
   uploadedBy: { id: string; email: string } | null;
   createdAt: string;
@@ -39,37 +38,46 @@ export function getMediaById(id: string): Promise<Media> {
   return apiClient.get<Media>("/media/" + id);
 }
 
-// BACKEND API REQUIRED - Upload Media
-// Endpoint: POST /media/upload
-// Authentication: Required
-// Required role: CONTENT_EDITOR or higher
-// Request: multipart/form-data with file and altText
-// Response: Media
-// Errors: 400 (validation), 401 (unauthenticated), 403 (forbidden)
-export function uploadMedia(file: File, altText: string): Promise<Media> {
+// POST /media/upload — multipart with `file` and `altText`.
+// Errors: 400 (unusable file), 403 (role), 502/503 (storage), 429 (over quota).
+export function uploadMedia(
+  file: File,
+  altText: string,
+  onProgress?: (fraction: number | null) => void,
+  signal?: AbortSignal,
+): Promise<Media> {
   const formData = new FormData();
   formData.append("file", file);
   formData.append("altText", altText);
-  return apiClient.post<Media>("/media/upload", formData);
+  return apiClient.upload<Media>("/media/upload", formData, { onProgress, signal });
 }
 
-// BACKEND API REQUIRED - Update Media
-// Endpoint: PATCH /media/:id
-// Authentication: Required
-// Required role: CONTENT_EDITOR or higher
-// Request: { altText } — the Media model has no `tags` field to persist
-// Response: Media
-// Errors: 400 (validation), 401 (unauthenticated), 403 (forbidden), 404 (not found)
+// POST /media/:id/file — new bytes under the same public id, so the storage
+// provider overwrites in place and nothing can be left orphaned half-swapped.
+export function replaceMediaFile(
+  id: string,
+  file: File,
+  onProgress?: (fraction: number | null) => void,
+): Promise<Media> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiClient.upload<Media>(`/media/${id}/file`, formData, { onProgress });
+}
+
+// PATCH /media/:id — the Media model has no `tags` field to persist.
 export function updateMedia(id: string, data: { altText: string }): Promise<Media> {
   return apiClient.patch<Media>("/media/" + id, data);
 }
 
-// BACKEND API REQUIRED - Delete Media
-// Endpoint: DELETE /media/:id
-// Authentication: Required
-// Required role: ADMINISTRATOR or higher
-// Response: 204 No Content
-// Errors: 401 (unauthenticated), 403 (forbidden), 404 (not found)
-export function deleteMedia(id: string): Promise<void> {
-  return apiClient.delete<void>("/media/" + id);
+export interface DeleteMediaResult {
+  mediaId: string;
+  storageRemoved: boolean;
+}
+
+// DELETE /media/:id — 200 with what actually happened, because the row can be
+// gone while the provider call failed, and pretending otherwise would report a
+// clean delete that left the file billable.
+// Errors: 403 (role), 404 (not found), 409 (still referenced by content).
+export function deleteMedia(id: string): Promise<DeleteMediaResult> {
+  return apiClient.delete<DeleteMediaResult>("/media/" + id);
 }

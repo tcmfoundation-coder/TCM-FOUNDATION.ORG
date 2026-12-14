@@ -13,10 +13,12 @@ import { assignRole, revokeRole } from "@/lib/api/roles";
 import {
   deactivateStaffUser,
   reactivateStaffUser,
+  staffAvatarUrl,
   type PrivilegedRole,
   type StaffUser,
 } from "@/lib/api/users";
 import { ApiError } from "@/lib/api-client";
+import { Avatar, initialsFromEmail } from "./avatar";
 import { CreateStaffUserForm } from "./create-staff-user-form";
 
 const ALL_ROLES: PrivilegedRole[] = ["CONTENT_EDITOR", "ADMINISTRATOR", "SUPER_ADMINISTRATOR"];
@@ -161,6 +163,15 @@ export function UsersRolesContent({
                   <tr key={user.id} className={deactivated ? "bg-stone-50" : undefined}>
                     <td className="px-4 py-3 align-top text-stone-800">
                       <div className="flex flex-wrap items-center gap-2">
+                        {/* Same avatar component as the header, so a picture that
+                            cannot be fetched here (this route needs the
+                            administrator role) degrades to initials instead of a
+                            broken-image glyph in the middle of a table. */}
+                        <Avatar
+                          initials={initialsFromEmail(user.email)}
+                          src={staffAvatarUrl(user.id, user.avatarMediaId)}
+                          size="sm"
+                        />
                         <span className="break-all font-medium text-stone-900">{user.email}</span>
                         {user.id === currentUserId && <Badge tone="brand">You</Badge>}
                         {deactivated && <Badge tone="neutral" dot>Deactivated</Badge>}

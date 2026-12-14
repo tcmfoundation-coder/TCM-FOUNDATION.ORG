@@ -39,7 +39,12 @@ function toGalleryItems(programs: Awaited<ReturnType<typeof listPrograms>>["item
   return programs.flatMap((program) => {
     const images = program.galleryMedia.length > 0 ? program.galleryMedia : [program.heroImage];
     return images
-      .filter((media): media is NonNullable<typeof media> => Boolean(media))
+      // A row with no public address cannot be shown to an anonymous visitor —
+      // the gallery's own route is role-gated, so such an item would render as
+      // a broken tile rather than fall back to anything useful.
+      .filter((media): media is NonNullable<typeof media> & { secureUrl: string } =>
+        Boolean(media?.secureUrl),
+      )
       .map((media) => ({
         id: `${program.id}-${media.id}`,
         src: media.secureUrl,

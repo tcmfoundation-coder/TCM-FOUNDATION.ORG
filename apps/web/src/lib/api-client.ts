@@ -177,6 +177,108 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return (await response.json()) as T;
 }
 
+// Multipart uploads need three things `fetch` here cannot provide: byte-level
+// progress, a timeout that actually fires on a stalled link, and a body that
+// can be replayed after a token refresh. XMLHttpRequest has all three
+// (`fetch` has no upload progress and `AbortSignal.timeout` cannot see a
+// connection that accepts the request but never answers).
+//
+// A generous 2 minutes: 15MB over a slow mobile upload is genuinely slow, and
+// a user who gives up and retries would only create the orphaned-asset problem
+// the backend now works to avoid.
+const UPLOAD_TIMEOUT_MS = 120_000;
+
+export interface UploadOptions {
+  /** `null` when the browser cannot compute a total, so callers show an indeterminate bar. */
+  onProgress?: (fraction: number | null) => void;
+  signal?: AbortSignal;
+}
+
+function parseApiError(xhr: XMLHttpRequest, path: string): ApiError {
+  let message = `Upload to ${path} failed with ${xhr.status}`;
+  try {
+    const body = JSON.parse(xhr.responseText) as { message?: string | string[] };
+    if (Array.isArray(body.message)) message = body.message.join(" ");
+    else if (typeof body.message === "string") message = body.message;
+  } catch {
+    // Non-JSON body (a proxy error page, an empty response) — keep the generic line.
+  }
+  return new ApiError(message, xhr.status);
+}
+
+function sendUploadOnce<T>(
+  path: string,
+  form: FormData,
+  options: UploadOptions,
+  resolve: (value: T) => void,
+  reject: (reason: ApiError) => void,
+): void {
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", `${API_BASE_URL}${path}`);
+  xhr.withCredentials = true;
+  xhr.timeout = UPLOAD_TIMEOUT_MS;
+  // Deliberately no Content-Type header: the browser must set it, boundary
+  // included, or the server's multer interceptor sees no file.
+  const { onProgress, signal } = options;
+  if (onProgress) {
+    xhr.upload.onprogress = (event) =>
+      onProgress(event.lengthComputable ? event.loaded / event.total : null);
+  }
+  xhr.onload = () => {
+    if (xhr.status >= 200 && xhr.status < 300) {
+      if (xhr.status === 204 || xhr.responseText === "") {
+        resolve(undefined as T);
+        return;
+      }
+      try {
+        resolve(JSON.parse(xhr.responseText) as T);
+      } catch {
+        reject(new ApiError(`Upload to ${path} returned a response we could not read`, xhr.status));
+      }
+      return;
+    }
+    reject(parseApiError(xhr, path));
+  };
+  xhr.ontimeout = () => reject(new ApiError("The upload timed out. Check your connection and try again.", 0));
+  xhr.onabort = () => reject(new ApiError("The upload was cancelled.", 0));
+  xhr.onerror = () =>
+    reject(new ApiError("The upload could not reach the server. Check your connection and try again.", 0));
+  if (signal) {
+    if (signal.aborted) {
+      xhr.abort();
+      return;
+    }
+    signal.addEventListener("abort", () => xhr.abort(), { once: true });
+  }
+  xhr.send(form);
+}
+
+function upload<T>(path: string, form: FormData, options: UploadOptions = {}): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    sendUploadOnce<T>(path, form, options, resolve, (error) => {
+      // Same single-flight refresh as `request`. A FormData body keeps its
+      // entries after being sent, so replaying it is safe — which is exactly
+      // what the fetch path could not do, and why uploads previously forced
+      // a sign-in round trip whenever the 15-minute access token had lapsed.
+      if (
+        error.status === 401 &&
+        typeof window !== "undefined" &&
+        !NO_RETRY_PATHS.some((p) => path.startsWith(p))
+      ) {
+        void refreshSession().then((refreshed) => {
+          if (!refreshed) {
+            reject(error);
+            return;
+          }
+          sendUploadOnce<T>(path, form, options, resolve, reject);
+        });
+        return;
+      }
+      reject(error);
+    });
+  });
+}
+
 export const apiClient = {
   get: <T>(path: string, options?: RequestOptions) =>
     request<T>(path, { ...options, method: "GET" }),
@@ -186,4 +288,5 @@ export const apiClient = {
     request<T>(path, { ...options, method: "PATCH", body }),
   delete: <T>(path: string, options?: RequestOptions) =>
     request<T>(path, { ...options, method: "DELETE" }),
+  upload,
 };

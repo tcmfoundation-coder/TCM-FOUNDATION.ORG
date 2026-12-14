@@ -11,7 +11,9 @@ export async function generateMetadata({ params }: PageProps<"/resources/spotlig
     title: spotlight.title,
     description: `Spotlight on ${spotlight.subjectName}`,
     path: `/resources/spotlights/${slug}`,
-    image: spotlight.coverImage ? { url: spotlight.coverImage.secureUrl, alt: spotlight.coverImage.altText } : undefined,
+    image: spotlight.coverImage?.secureUrl
+      ? { url: spotlight.coverImage.secureUrl, alt: spotlight.coverImage.altText }
+      : undefined,
     type: "article",
   });
 }

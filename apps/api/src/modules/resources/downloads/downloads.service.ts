@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { MediaType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditLogService } from '../../audit/audit-log.service';
 import { CreateDownloadDto } from './dto/create-download.dto';
@@ -15,12 +15,19 @@ const PUBLIC_SELECT = {
   slug: true,
   title: true,
   description: true,
+  // Deliberately no cloudinaryPublicId and no secureUrl. This select backs the
+  // unauthenticated public listing, and a storage address in it is the one
+  // thing that must never be published: the file is reached through
+  // `GET /downloads/:slug/file`, which authorizes the download and then streams
+  // the bytes. What the page needs is the name and size to show, which is all
+  // of the below.
   file: {
     select: {
       id: true,
-      cloudinaryPublicId: true,
-      secureUrl: true,
+      filename: true,
       altText: true,
+      mimeType: true,
+      sizeBytes: true,
     },
   },
 } as const;
@@ -176,14 +183,27 @@ export class DownloadsService {
     });
   }
 
+  /**
+   * A download's file must be a document that exists.
+   *
+   * Checking existence alone let an image id be attached as a "downloadable
+   * file", which the download button then presented as a PDF with no extension
+   * and no way to explain itself. The category is part of what the reference
+   * means, so it is part of what gets checked.
+   */
   private async assertMediaReference(fileId: string) {
     const media = await this.prisma.media.findUnique({
       where: { id: fileId },
-      select: { id: true },
+      select: { id: true, type: true },
     });
     if (!media) {
       throw new BadRequestException(
         'File must reference an existing uploaded media item',
+      );
+    }
+    if (media.type !== MediaType.DOCUMENT) {
+      throw new BadRequestException(
+        `A download must use a document as its file; the selected item is a ${media.type.toLowerCase()}.`,
       );
     }
   }

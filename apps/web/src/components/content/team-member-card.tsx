@@ -6,7 +6,7 @@ export function TeamMemberCard({ member }: { member: TeamMember }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="relative aspect-square w-full overflow-hidden rounded-sm bg-stone-100">
-        {member.photo ? (
+        {member.photo?.secureUrl ? (
           <Image
             src={member.photo.secureUrl}
             alt={member.photo.altText}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Upload, Edit, Trash2, Eye, Download, FileText, Video } from "lucide-react";
+import { Upload, Edit, Trash2, Eye, Download, FileText, Video, ImageOff } from "lucide-react";
 import { Button } from "../ui/button";
 import { DataTable, Column } from "./data-table";
 import { SearchFilterBar } from "./search-filter-bar";
@@ -17,10 +17,43 @@ import {
   listMedia,
   deleteMedia,
   updateMedia,
+  mediaFileUrl,
+  formatBytes,
   type Media,
 } from "@/lib/api/media";
 import { ApiError } from "@/lib/api-client";
 import { sortRows } from "@/lib/table-sort";
+
+/**
+ * 48px preview for an image row.
+ *
+ * A public image loads straight from the CDN, which is cacheable and does not
+ * put the API in the path of every thumbnail on the page. `onError` matters:
+ * a stored address that has stopped resolving used to leave a browser-drawn
+ * broken-image glyph in the middle of the table, which reads as a data problem
+ * rather than a delivery one.
+ */
+function MediaThumb({ row }: { row: Media }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-sm border border-stone-200 bg-stone-50 text-stone-400">
+        <ImageOff aria-hidden="true" className="size-5" />
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- runtime URL, and a 48px thumbnail gains nothing from next/image
+    <img
+      src={row.secureUrl ?? mediaFileUrl(row.id)}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className="size-12 shrink-0 rounded-sm border border-stone-200 bg-stone-50 object-cover"
+    />
+  );
+}
 
 export function MediaList() {
   const [media, setMedia] = useState<Media[]>([]);
@@ -66,9 +99,10 @@ export function MediaList() {
     }
   }
 
-  async function handleUpload() {
+  async function handleUpload(uploaded: Media) {
     setUploadFormOpen(false);
     await loadMedia();
+    showToast(`“${uploaded.filename ?? uploaded.altText}” is in the library.`, "success");
   }
 
   async function handleUpdate(data: { altText: string }) {
@@ -87,13 +121,30 @@ export function MediaList() {
     }
   }
 
+  async function handleReplaceFile() {
+    // The swap already happened inside the form; the list only needs the new
+    // size and name, so a refetch is the whole job.
+    await loadMedia();
+    showToast("File replaced.", "success");
+  }
+
   async function handleDelete(mediaItem: Media) {
     try {
       setActionLoading(true);
-      await deleteMedia(mediaItem.id);
+      const result = await deleteMedia(mediaItem.id);
       setDeleteDialog({ open: false, item: null });
       await loadMedia();
-      showToast(`“${mediaItem.altText}” has been deleted.`, "success");
+      // The record and the stored bytes can disagree: deleting the row always
+      // succeeds, but the provider call can fail, and that leaves a file nobody
+      // can reach from the app while it is still being billed.
+      if (result.storageRemoved) {
+        showToast(`“${mediaItem.altText}” has been deleted.`, "success");
+      } else {
+        showToast(
+          `“${mediaItem.altText}” was removed from the library, but the storage account still holds the file and needs clearing up by hand.`,
+          "warning",
+        );
+      }
     } catch (err) {
       showToast(
         err instanceof ApiError ? err.message : "Couldn't delete this file. Please try again.",
@@ -111,7 +162,9 @@ export function MediaList() {
   }
 
   function handleView(mediaItem: Media) {
-    window.open(mediaItem.secureUrl, "_blank", "noopener,noreferrer");
+    // The app's own preview route, never the stored address: documents and
+    // videos are uploaded privately and answer 401 when opened directly.
+    window.open(mediaFileUrl(mediaItem.id), "_blank", "noopener,noreferrer");
   }
 
   function handleDownload(mediaItem: Media) {
@@ -128,9 +181,11 @@ export function MediaList() {
   }
 
   const filteredMedia = media.filter((item) => {
+    const query = searchQuery.toLowerCase();
     const matchesSearch =
-      item.altText.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.cloudinaryPublicId.toLowerCase().includes(searchQuery.toLowerCase());
+      item.altText.toLowerCase().includes(query) ||
+      (item.filename ?? "").toLowerCase().includes(query) ||
+      item.cloudinaryPublicId.toLowerCase().includes(query);
     const matchesType = !filterType || item.type === filterType;
     return matchesSearch && matchesType;
   });
@@ -147,39 +202,38 @@ export function MediaList() {
       render: (value, row) => (
         <div className="min-w-0">
           <p className="break-words font-medium text-stone-900">{row.altText}</p>
-          <p className="truncate font-mono text-xs text-stone-500">{row.cloudinaryPublicId}</p>
+          <p className="truncate font-mono text-xs text-stone-500">{row.filename ?? row.cloudinaryPublicId}</p>
         </div>
       ),
     },
     {
       key: "type",
-      label: "Type",
+      label: "File",
       sortable: true,
       render: (_value, row) => {
-        // Fixed box + lazy decoding keeps the row height stable while the
-        // thumbnail arrives, so loading a list doesn't shove the table around.
-        if (row.type === "IMAGE") {
-          return (
-            // Cloudinary assets are runtime URLs, not build-time images:
-            // next/image would need a remote loader configured per origin, and
-            // a 48px thumbnail gains nothing from it.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={row.secureUrl}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="size-12 rounded-sm border border-stone-200 object-cover"
-            />
-          );
-        }
-        const Icon = row.type === "VIDEO" ? Video : FileText;
+        // Size and MIME are what tell an admin whether this is the 4MB hero or
+        // the 300KB version — the question the storage ID never answered.
         return (
-          <span className="flex items-center gap-2 text-sm text-stone-600">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-sm border border-stone-200 bg-stone-50 text-stone-500">
-              <Icon aria-hidden="true" className="size-5" />
+          <span className="flex items-center gap-3 text-sm text-stone-600">
+            {row.type === "IMAGE" ? (
+              <MediaThumb row={row} />
+            ) : (
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-sm border border-stone-200 bg-stone-50 text-stone-500">
+                {row.type === "VIDEO" ? (
+                  <Video aria-hidden="true" className="size-5" />
+                ) : (
+                  <FileText aria-hidden="true" className="size-5" />
+                )}
+              </span>
+            )}
+            <span className="min-w-0">
+              <span className="block text-stone-800">
+                {row.type === "IMAGE" ? "Image" : row.type === "VIDEO" ? "Video" : "Document"}
+              </span>
+              <span className="block text-xs tabular-nums text-stone-500">
+                {row.mimeType ?? "—"} · {formatBytes(row.sizeBytes)}
+              </span>
             </span>
-            {row.type === "VIDEO" ? "Video" : "Document"}
           </span>
         );
       },
@@ -211,7 +265,7 @@ export function MediaList() {
 
       <SearchFilterBar
         searchLabel="Search media"
-        searchPlaceholder="Search by alt text or file ID..."
+        searchPlaceholder="Search by alt text or file name..."
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}
         filters={[
@@ -297,7 +351,12 @@ export function MediaList() {
         key={editingMedia?.id}
       >
         {editingMedia && (
-          <MediaEditForm media={editingMedia} onSubmit={handleUpdate} onCancel={() => setEditFormOpen(false)} />
+          <MediaEditForm
+            media={editingMedia}
+            onSubmit={handleUpdate}
+            onReplaced={handleReplaceFile}
+            onCancel={() => setEditFormOpen(false)}
+          />
         )}
       </Modal>
 

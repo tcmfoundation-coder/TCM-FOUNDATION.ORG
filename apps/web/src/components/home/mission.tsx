@@ -53,7 +53,7 @@ export async function Mission() {
         </div>
 
         <div className="relative aspect-[4/3] overflow-hidden rounded-sm bg-brand-900">
-          {image ? (
+          {image?.secureUrl ? (
             <Image
               src={image.secureUrl}
               alt={image.altText || "TCM Foundation community members at a foundation event"}

@@ -4,26 +4,29 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type Key
 import { FileText, ImagePlus, Loader2, Upload, X } from "lucide-react";
 import { Button } from "../ui/button";
 import { Alert } from "../ui/alert";
-import { uploadMedia } from "@/lib/api/media";
-import { ApiError } from "@/lib/api-client";
+import { ProgressBar } from "../ui/progress-bar";
+import { uploadMedia, mediaFileUrl } from "@/lib/api/media";
 import type { MediaRef } from "@/lib/api/media-ref";
+import { ApiError } from "@/lib/api-client";
+import {
+  CATEGORY_LABELS,
+  DOCUMENT_ACCEPT,
+  IMAGE_ACCEPT,
+  MEDIA_SIZE_LIMITS,
+  formatSizeLimit,
+  validateMediaFile,
+  type MediaType,
+} from "@/lib/media-limits";
 
-// Mirrors apps/api/src/modules/media/media.constants.ts, restricted to the
-// IMAGE mime types only. Every content relation this component is used for
-// (heroImage/photo/logo/coverImage) requires Media.type === "IMAGE" — each
-// content service's assertMediaReferences() rejects anything else server
-// side, so there's no point letting a PDF/video past client validation.
-const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml"];
-
-// Document mime types, for mode="file" (e.g. Downloadable Resources, which
-// require Media.type === "DOCUMENT" server side).
-const ACCEPTED_DOCUMENT_TYPES = [
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-];
-
-const MAX_BYTES = 15 * 1024 * 1024; // matches MAX_MEDIA_UPLOAD_BYTES (apps/api)
+// Every content relation this component is used for (heroImage/photo/logo/
+// coverImage) requires Media.type === "IMAGE", and Download.file requires
+// DOCUMENT. Each content service's assertMediaReferences() rejects anything
+// else server side, so the picker narrows the dialog and the pre-flight check
+// to the one category the field can actually save.
+const MODE_TYPES: Record<"image" | "file", MediaType[]> = {
+  image: ["IMAGE"],
+  file: ["DOCUMENT"],
+};
 
 interface PendingUpload {
   file: File;
@@ -64,11 +67,12 @@ export function MediaPicker({ label, value, onChange, hint, error, mode = "image
   const [pending, setPending] = useState<PendingUpload | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const acceptedTypes = mode === "file" ? ACCEPTED_DOCUMENT_TYPES : ACCEPTED_IMAGE_TYPES;
-  const acceptAttr = acceptedTypes.join(",");
-  const typesHint = mode === "file" ? "PDF or Word document" : "JPEG, PNG, WebP, GIF, or SVG";
+  const acceptAttr = mode === "file" ? DOCUMENT_ACCEPT : IMAGE_ACCEPT;
+  const typesHint = CATEGORY_LABELS[mode === "file" ? "DOCUMENT" : "IMAGE"];
+  const sizeHint = formatSizeLimit(MEDIA_SIZE_LIMITS[mode === "file" ? "DOCUMENT" : "IMAGE"]);
 
   // Release the local blob URL once it's no longer being shown, so picking
   // through several files before confirming doesn't leak memory.
@@ -78,27 +82,19 @@ export function MediaPicker({ label, value, onChange, hint, error, mode = "image
     return () => URL.revokeObjectURL(url);
   }, [pending]);
 
-  function validateFile(file: File): string | null {
-    if (!acceptedTypes.includes(file.type)) {
-      return `Unsupported file type. Use ${typesHint}.`;
-    }
-    if (file.size > MAX_BYTES) {
-      return "File is too large. Maximum size is 15MB.";
-    }
-    return null;
-  }
-
   function selectFile(file: File) {
-    const validationError = validateFile(file);
-    const previewUrl = URL.createObjectURL(file);
-    setPending({ file, previewUrl, altText: "" });
+    const validationError = validateMediaFile(file, MODE_TYPES[mode]);
     if (validationError) {
+      // Replacing a good selection with a rejected one must not leave the
+      // previous preview on screen next to an error message.
+      setPending(null);
       setErrorMessage(validationError);
       setStatus("error");
-    } else {
-      setErrorMessage(null);
-      setStatus("selected");
+      return;
     }
+    setErrorMessage(null);
+    setPending({ file, previewUrl: URL.createObjectURL(file), altText: "" });
+    setStatus("selected");
   }
 
   function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -125,14 +121,19 @@ export function MediaPicker({ label, value, onChange, hint, error, mode = "image
     if (!pending || !pending.altText.trim() || status === "uploading") return;
     setStatus("uploading");
     setErrorMessage(null);
+    setProgress(0);
     try {
-      const media = await uploadMedia(pending.file, pending.altText.trim());
+      const media = await uploadMedia(pending.file, pending.altText.trim(), (fraction) =>
+        setProgress(fraction === null ? null : Math.round(fraction * 100)),
+      );
       onChange(media);
       setPending(null);
       setStatus("idle");
     } catch (uploadError) {
       setErrorMessage(uploadError instanceof ApiError ? uploadError.message : "Upload failed. Please try again.");
       setStatus("error");
+    } finally {
+      setProgress(null);
     }
   }
 
@@ -160,14 +161,20 @@ export function MediaPicker({ label, value, onChange, hint, error, mode = "image
               <FileText className="size-8 text-stone-400" aria-hidden="true" />
             </div>
           ) : (
+            // The API's own preview route, not the stored address: it works for
+            // every visibility setting and it is the address the role check guards.
             // eslint-disable-next-line @next/next/no-img-element -- previewing an arbitrary Cloudinary-hosted image, not a static asset
-            <img src={value.secureUrl} alt={value.altText} className="h-24 w-24 shrink-0 rounded-sm object-cover" />
+            <img
+              src={value.secureUrl ?? mediaFileUrl(value.id)}
+              alt={value.altText}
+              className="h-24 w-24 shrink-0 rounded-sm object-cover"
+            />
           )}
           <div className="flex flex-1 flex-col gap-2">
             <p className="text-sm text-stone-600">{value.altText}</p>
             {mode === "file" && (
               <a
-                href={value.secureUrl}
+                href={mediaFileUrl(value.id)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs text-brand-700 hover:text-brand-800"
@@ -213,9 +220,15 @@ export function MediaPicker({ label, value, onChange, hint, error, mode = "image
           <p className="text-sm text-stone-600">
             <span className="font-medium text-brand-700">Click to upload</span> or drag and drop
           </p>
-          <p className="text-xs text-stone-400">{typesHint} — up to 15MB</p>
+          <p className="text-xs text-stone-400">
+            {typesHint} — up to {sizeHint}
+          </p>
         </div>
       )}
+
+      {/* Outside the pending block on purpose: a file rejected before upload
+          never becomes pending, and this error still has to be visible. */}
+      {!pending && status === "error" && errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
       {pending && (
         <div className="flex flex-col gap-3 rounded-sm border border-stone-300 p-3">
@@ -252,6 +265,7 @@ export function MediaPicker({ label, value, onChange, hint, error, mode = "image
                   placeholder={mode === "file" ? "Describe this file" : "Describe the image for accessibility"}
                 />
               </label>
+              {status === "uploading" && <ProgressBar value={progress} label="Uploading file" />}
               <div className="flex gap-2">
                 <Button
                   type="button"
@@ -264,7 +278,13 @@ export function MediaPicker({ label, value, onChange, hint, error, mode = "image
                   ) : (
                     <Upload className="size-4" aria-hidden="true" />
                   )}
-                  {status === "uploading" ? "Uploading…" : status === "error" ? "Retry Upload" : "Upload"}
+                  {status === "uploading"
+                    ? progress === null
+                      ? "Uploading…"
+                      : `Uploading ${progress}%`
+                    : status === "error"
+                      ? "Retry Upload"
+                      : "Upload"}
                 </Button>
                 <Button type="button" variant="ghost" size="sm" disabled={status === "uploading"} onClick={handleCancelPending}>
                   Cancel

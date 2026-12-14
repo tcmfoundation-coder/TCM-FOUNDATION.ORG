@@ -32,7 +32,14 @@ export function buildDownloadFilename(
   extension?: string,
 ): string {
   const base = sanitizeDownloadFilename(desiredName);
-  return extension ? `${base}.${extension}` : base;
+  if (!extension) return base;
+  // A recorded filename already carries its own extension — `report.pdf` — and
+  // the caller derives the extension from the same bytes, so appending blindly
+  // handed the browser "report.pdf.pdf". Only add it when it is genuinely
+  // missing (alt text, a download title, or a row stored before filenames).
+  return base.toLowerCase().endsWith(`.${extension.toLowerCase()}`)
+    ? base
+    : `${base}.${extension}`;
 }
 
 // RFC 5987's attr-char set excludes a handful of characters that
@@ -48,17 +55,32 @@ function encodeRfc5987(value: string): string {
 }
 
 /**
- * Builds a full Content-Disposition: attachment header value, RFC
- * 6266/5987-correct: a quoted ASCII-safe fallback for clients that don't
- * understand the extended syntax, plus filename*=UTF-8''<percent-encoded>
- * carrying the real name (including non-ASCII characters) for clients that
- * do. Both branches percent-/underscore-encode away CR, LF, and `"`, so
- * this is safe against header injection regardless of what sanitization
- * the caller already did upstream.
+ * Builds a full Content-Disposition header value, RFC 6266/5987-correct: a
+ * quoted ASCII-safe fallback for clients that don't understand the extended
+ * syntax, plus filename*=UTF-8''<percent-encoded> carrying the real name
+ * (including non-ASCII characters) for clients that do. Both branches
+ * percent-/underscore-encode away CR, LF, and `"`, so this is safe against
+ * header injection regardless of what sanitization the caller already did
+ * upstream.
  */
-export function buildContentDisposition(filename: string): string {
+function buildDisposition(type: 'attachment' | 'inline', filename: string) {
   const asciiFallback = filename
     .replace(/[^\x20-\x7E]/g, '_')
     .replace(/"/g, "'");
-  return `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeRfc5987(filename)}`;
+  return `${type}; filename="${asciiFallback}"; filename*=UTF-8''${encodeRfc5987(filename)}`;
+}
+
+export function buildContentDisposition(filename: string): string {
+  return buildDisposition('attachment', filename);
+}
+
+/**
+ * Same naming rules, but tells the browser to render the bytes rather than
+ * save them — required for anything shown in an <img> through the API's own
+ * streaming route, such as an administrator's profile picture. `attachment`
+ * on such a URL makes the element fail to paint, which is the opposite of the
+ * point of serving it.
+ */
+export function buildInlineDisposition(filename: string): string {
+  return buildDisposition('inline', filename);
 }
